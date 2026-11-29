@@ -10,6 +10,7 @@ import {
   validateAppConfig,
   validateOrganization,
   validateSocialAuth,
+  validateWakeLock,
 } from './app-config.js'
 
 describe('validateAppConfig', () => {
@@ -389,6 +390,36 @@ describe('validateAppConfig — socialAuth', () => {
     expect(sources['socialAuth.googleClientId']).toBe('VITE_APPSHELL_SOCIAL_AUTH_GOOGLE_CLIENT_ID')
     expect(sources['socialAuth.microsoftClientId']).toBe('VITE_MICROSOFT_CLIENT_ID')
     expect(sources['socialAuth.microsoftTenantId']).toBe('VITE_APPSHELL_SOCIAL_AUTH_MICROSOFT_TENANT_ID')
+  })
+})
+
+describe('validateAppConfig — wakeLock', () => {
+  it('aceita wakeLock ativo por padrão, boolean ou objeto parcial', () => {
+    expect(validateWakeLock(undefined)).toEqual({ enabled: true, defaultActive: true })
+    expect(validateWakeLock(true)).toEqual({ enabled: true, defaultActive: true })
+    expect(validateWakeLock(false)).toEqual({ enabled: false, defaultActive: false })
+    expect(validateWakeLock({ defaultActive: false })).toEqual({ enabled: true, defaultActive: false })
+    expect(validateWakeLock({ enabled: false, defaultActive: true })).toEqual({ enabled: false, defaultActive: false })
+    expect(() => validateAppConfig({ wakeLock: { enabled: true, defaultActive: true } })).not.toThrow()
+  })
+
+  it('recusa chave desconhecida ou tipo inválido em wakeLock', () => {
+    expect(() => validateAppConfig({ wakeLock: 'sim' })).toThrow(/"wakeLock" deve ser um objeto ou boolean/)
+    expect(() => validateAppConfig({ wakeLock: { extra: true } })).toThrow(/wakeLock: "extra"/)
+    expect(() => validateAppConfig({ wakeLock: { enabled: 'sim' } })).toThrow(/"wakeLock\.enabled" deve ser true ou false/)
+    expect(() => validateAppConfig({ wakeLock: { defaultActive: 1 } })).toThrow(
+      /"wakeLock\.defaultActive" deve ser true ou false/,
+    )
+  })
+
+  it('mergeAppConfig mescla wakeLock e permite desligar com false/null', () => {
+    const file = { wakeLock: { enabled: true, defaultActive: true } }
+    expect(mergeAppConfig({ wakeLock: { defaultActive: false } }, file).wakeLock).toEqual({
+      enabled: true,
+      defaultActive: false,
+    })
+    expect(mergeAppConfig({ wakeLock: false }, file).wakeLock).toBe(false)
+    expect(mergeAppConfig({ wakeLock: null }, file).wakeLock).toBeNull()
   })
 })
 

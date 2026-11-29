@@ -36,6 +36,10 @@ describe('validateConfig', () => {
         requestDriveScope: false,
         providers: 'all',
       },
+      wakeLock: {
+        enabled: true,
+        defaultActive: true,
+      },
       on: {},
       debug: false,
     })
@@ -404,6 +408,21 @@ describe('validateConfig — socialAuth', () => {
       enabled: false,
       providers: 'none',
     })
+  })
+})
+
+describe('validateConfig — wakeLock', () => {
+  it('vem habilitado e ativo por padrão e aceita sobrescritas', () => {
+    expect(validateConfig(base).wakeLock).toEqual({ enabled: true, defaultActive: true })
+    expect(validateConfig({ ...base, wakeLock: { defaultActive: false } }).wakeLock).toEqual({
+      enabled: true,
+      defaultActive: false,
+    })
+    expect(validateConfig({ ...base, wakeLock: false }).wakeLock).toEqual({
+      enabled: false,
+      defaultActive: false,
+    })
+    expect(() => validateConfig({ ...base, wakeLock: 'sim' })).toThrow(/createAppShell: "wakeLock"/)
   })
 })
 

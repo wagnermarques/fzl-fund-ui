@@ -22,6 +22,7 @@ export default {
     notifications: 'Notifications',
     privacy: 'Privacy & Consent',
     language: 'Language & Region',
+    wakeLock: 'Keep Screen Awake',
   },
   a11y: {
     title: 'Accessibility',
@@ -57,6 +58,8 @@ export default {
     updateAvailable: 'A new version is available!',
     updateButton: 'Update now',
     offlineReady: 'App is ready for offline use',
+    wakeLockEnabled: 'Screen kept awake while app is visible',
+    wakeLockDisabled: 'Standard device screen auto-lock',
   },
   crumb: {
     ariaLabel: 'Breadcrumb navigation',

@@ -22,6 +22,7 @@ export default {
     notifications: 'Notificações',
     privacy: 'Privacidade & Consentimento',
     language: 'Idioma e Região',
+    wakeLock: 'Tela Ativa',
   },
   a11y: {
     title: 'Acessibilidade',
@@ -57,6 +58,8 @@ export default {
     updateAvailable: 'Uma nova versão está disponível!',
     updateButton: 'Atualizar agora',
     offlineReady: 'Aplicativo pronto para uso offline',
+    wakeLockEnabled: 'Tela mantida ativa enquanto o app estiver visível',
+    wakeLockDisabled: 'Bloqueio automático normal do aparelho',
   },
   crumb: {
     ariaLabel: 'Navegação estrutural',

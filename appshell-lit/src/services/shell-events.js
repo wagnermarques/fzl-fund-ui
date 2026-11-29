@@ -51,6 +51,10 @@ export const SHELL_EVENTS = {
   'share:click': '{ network, url } — o usuário clicou em uma opção de compartilhamento',
   'i18n:locale-change': '{ locale, dir } — o idioma ou direção da escrita mudou',
   'organization:change': '{ config } — configurações de organização alteradas',
+  'wakelock:acquired': '{} — bloqueio temporário de tela (Screen Wake Lock) ativado',
+  'wakelock:released': '{ reason } — bloqueio de tela liberado (system | manual)',
+  'wakelock:error': '{ error } — falha ou recusa do sistema ao solicitar bloqueio de tela',
+  'wakelock:change': '{ enabled } — preferência de manter a tela ativa alterada',
 }
 
 function requireKnown(name, where) {
@@ -205,4 +209,10 @@ export function bridgeLocale(events, i18n) {
 export function bridgeOrganization(events, organization) {
   if (!organization?.subscribe) return () => {}
   return organization.subscribe((config) => events.emit('organization:change', { config }))
+}
+
+/** wakelock:* a partir do wakeLockService. */
+export function bridgeWakeLock(events, wakeLock) {
+  if (!wakeLock?.subscribe) return () => {}
+  return wakeLock.subscribe(({ type, ...detail }) => events.emit(`wakelock:${type}`, detail))
 }

@@ -22,6 +22,7 @@ export default {
     notifications: 'Notificaciones',
     privacy: 'Privacidad y Consentimiento',
     language: 'Idioma y Región',
+    wakeLock: 'Pantalla Activa',
   },
   a11y: {
     title: 'Accesibilidad',
@@ -57,6 +58,8 @@ export default {
     updateAvailable: '¡Una nueva versión está disponible!',
     updateButton: 'Actualizar ahora',
     offlineReady: 'Aplicación lista para usar sin conexión',
+    wakeLockEnabled: 'Pantalla activa mientras la aplicación esté visible',
+    wakeLockDisabled: 'Bloqueo automático normal del dispositivo',
   },
   crumb: {
     ariaLabel: 'Navegación de migas de pan',

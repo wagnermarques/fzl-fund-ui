@@ -31,6 +31,12 @@ export default defineAppShellConfig({
     textScale: { min: 1, max: 2 },
     defaults: { font: 'system', theme: 'system', textScale: 1 },
   },
+  // Screen Wake Lock API (navigator.wakeLock): mantém a tela acesa enquanto o
+  // PWA estiver visível em primeiro plano; libera ao minimizar e reativa ao voltar.
+  wakeLock: {
+    enabled: true,
+    defaultActive: true,
+  },
   // Cada app aponta para a sua própria propriedade do GA4 — o id vem do
   // ambiente (VITE_APPSHELL_ANALYTICS_ID); sem ele, o analytics não liga.
   analytics: {

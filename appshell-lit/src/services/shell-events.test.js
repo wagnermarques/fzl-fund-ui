@@ -6,6 +6,7 @@ import {
   bridgeOrganization,
   bridgePreferences,
   bridgePush,
+  bridgeWakeLock,
   createShellEvents,
 } from './shell-events.js'
 
@@ -258,6 +259,26 @@ describe('bridgeNetwork e bridgePreferences', () => {
     expect(org.size).toBe(0)
     expect(log.mock.calls).toEqual([
       ['organization:change', { config: { name: 'Nova Org', primaryColor: '#00629e' } }],
+    ])
+  })
+
+  it('eventos do wakeLockService viram wakelock:*', () => {
+    const events = createShellEvents()
+    const wakeLock = fakeService()
+    const log = vi.fn()
+    events.onAny(log)
+    const off = bridgeWakeLock(events, wakeLock)
+    wakeLock.push({ type: 'acquired' })
+    wakeLock.push({ type: 'released', reason: 'system' })
+    wakeLock.push({ type: 'error', error: { name: 'NotAllowedError', message: 'Low battery' } })
+    wakeLock.push({ type: 'change', enabled: false })
+    off()
+    expect(wakeLock.size).toBe(0)
+    expect(log.mock.calls).toEqual([
+      ['wakelock:acquired', {}],
+      ['wakelock:released', { reason: 'system' }],
+      ['wakelock:error', { error: { name: 'NotAllowedError', message: 'Low battery' } }],
+      ['wakelock:change', { enabled: false }],
     ])
   })
 })

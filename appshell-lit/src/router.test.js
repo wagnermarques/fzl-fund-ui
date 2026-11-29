@@ -82,6 +82,8 @@ describe('resolveRoute', () => {
     expect(resolveRoute('#/config/backend/servicos-rest').name).toBe('config-backend') // endereço antigo
     expect(resolveRoute('#/config/privacidade').name).toBe('config-privacidade')
     expect(resolveRoute('#/config/acessibilidade').name).toBe('config-acessibilidade')
+    expect(resolveRoute('#/config/tela').name).toBe('config-tela')
+    expect(resolveRoute('#/config/wake-lock').name).toBe('config-tela')
     expect(resolveRoute('#/config/idioma').name).toBe('config-idioma')
     expect(resolveRoute('#/config/organizacao').name).toBe('config-organizacao')
     expect(resolveRoute('#/config/organization').name).toBe('config-organizacao')

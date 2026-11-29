@@ -20,12 +20,23 @@ if (organizationService.isConfigured()) {
 }
 
 export { createAppShell, validateConfig } from './create-app-shell.js'
-export { href, navigate, navigateHome, navigateToLogin, navigateToSignup, navigateToAccount, navigateToConfigOrganization, pattern } from './router.js'
+export {
+  href,
+  navigate,
+  navigateHome,
+  navigateToLogin,
+  navigateToSignup,
+  navigateToAccount,
+  navigateToConfigOrganization,
+  navigateToConfigWakeLock,
+  pattern,
+} from './router.js'
 export { analyticsService, track } from './services/analytics-service.js'
 export { consentService } from './services/consent-service.js'
 export { accessibilityService }
 export { organizationService }
-export { DEFAULT_MOCK_ORGANIZATION, validateSocialAuth } from './app-config.js'
+export { wakeLockService } from './services/wake-lock-service.js'
+export { DEFAULT_MOCK_ORGANIZATION, validateSocialAuth, validateWakeLock } from './app-config.js'
 export { i18nService } from './services/i18n-service.js'
 export { authService, localProvider } from './services/auth-service.js'
 export { BackendError, backend, backendService } from './services/backend-service.js'

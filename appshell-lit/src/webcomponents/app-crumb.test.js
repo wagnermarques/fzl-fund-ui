@@ -38,6 +38,11 @@ describe('resolveRouteCrumbs', () => {
       { label: 'Config' },
       { label: 'Backend' },
     ])
+    expect(resolveRouteCrumbs({ name: 'config-tela' })).toEqual([
+      { label: 'Início', href: '#/' },
+      { label: 'Config' },
+      { label: 'Tela ativa' },
+    ])
     expect(resolveRouteCrumbs({ name: 'conta-alterar-senha' })).toEqual([
       { label: 'Início', href: '#/' },
       { label: 'Conta', href: '#/conta' },

@@ -309,6 +309,7 @@ const SHELL_ROUTE_CRUMBS = {
   ],
   'config-backend': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Backend' }],
   'config-acessibilidade': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Acessibilidade' }],
+  'config-tela': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Tela ativa' }],
   'config-privacidade': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Privacidade' }],
   'config-notificacoes': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Notificações' }],
   'config-web-push': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Web Push' }],

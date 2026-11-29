@@ -49,6 +49,7 @@ const KNOWN_KEYS = [
   'i18n',
   'organization',
   'socialAuth',
+  'wakeLock',
   'base',
   'manifest',
   'includeAssets',
@@ -96,6 +97,7 @@ export const SOCIAL_AUTH_KEYS = [
   'requestDriveScope',
   'providers',
 ]
+export const WAKE_LOCK_KEYS = ['enabled', 'defaultActive']
 
 export const DEFAULT_MOCK_ORGANIZATION = {
   enabled: true,
@@ -454,6 +456,29 @@ export function validateSocialAuth(socialAuth, where = CONFIG_FILE) {
   }
 }
 
+export function validateWakeLock(wakeLock, where = CONFIG_FILE) {
+  const err = (message) => {
+    throw new Error(`${where}: ${message}`)
+  }
+  if (wakeLock === false || wakeLock === null) {
+    return { enabled: false, defaultActive: false }
+  }
+  if (wakeLock === undefined || wakeLock === true) {
+    return { enabled: true, defaultActive: true }
+  }
+  if (!isPlainObject(wakeLock)) err('"wakeLock" deve ser um objeto ou boolean')
+  for (const key of Object.keys(wakeLock)) {
+    if (!WAKE_LOCK_KEYS.includes(key)) {
+      err(`wakeLock: "${key}" não é uma opção conhecida (use ${WAKE_LOCK_KEYS.map((k) => `"${k}"`).join(', ')})`)
+    }
+  }
+  const { enabled = true, defaultActive = true } = wakeLock
+  if (typeof enabled !== 'boolean') err('"wakeLock.enabled" deve ser true ou false')
+  if (typeof defaultActive !== 'boolean') err('"wakeLock.defaultActive" deve ser true ou false')
+  if (enabled === false) return { enabled: false, defaultActive: false }
+  return { enabled: true, defaultActive }
+}
+
 /** Valida o appshell.config.js (as opções de acessibilidade ficam com
  *  resolveAccessibility, no defineAppShellConfig). Devolve a própria config. */
 export function validateAppConfig(config) {
@@ -494,6 +519,7 @@ export function validateAppConfig(config) {
   if (config.i18n !== undefined) validateI18n(config.i18n)
   if (config.organization !== undefined) validateOrganization(config.organization, CONFIG_FILE)
   if (config.socialAuth !== undefined) validateSocialAuth(config.socialAuth, CONFIG_FILE)
+  if (config.wakeLock !== undefined) validateWakeLock(config.wakeLock, CONFIG_FILE)
 
   if (share !== undefined) {
     if (typeof share !== 'boolean') {
@@ -659,6 +685,25 @@ export function mergeAppConfig(config, file = appConfig.config) {
     }
   } else if (config.socialAuth === null) {
     merged.socialAuth = null
+  }
+  if (config.wakeLock !== null && (file.wakeLock !== undefined || config.wakeLock !== undefined)) {
+    if (config.wakeLock === false || (config.wakeLock === undefined && file.wakeLock === false)) {
+      merged.wakeLock = false
+    } else {
+      const fileWakeLock = isPlainObject(file.wakeLock)
+        ? file.wakeLock
+        : file.wakeLock
+          ? { enabled: true, defaultActive: true }
+          : {}
+      const configWakeLock = isPlainObject(config.wakeLock)
+        ? config.wakeLock
+        : config.wakeLock
+          ? { enabled: true, defaultActive: true }
+          : {}
+      merged.wakeLock = { ...fileWakeLock, ...configWakeLock }
+    }
+  } else if (config.wakeLock === null) {
+    merged.wakeLock = null
   }
   return merged
 }

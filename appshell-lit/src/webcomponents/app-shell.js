@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { registerSW } from 'virtual:pwa-register'
 import './config-accessibility-view.js'
+import './config-wake-lock-view.js'
 import './config-notifications-view.js'
 import './config-web-push-view.js'
 import './config-privacy-view.js'
@@ -23,6 +24,7 @@ import { accessibilityService } from '../services/accessibility-service.js'
 import { consentService } from '../services/consent-service.js'
 import { organizationService } from '../services/organization-service.js'
 import { pushService } from '../services/push-service.js'
+import { wakeLockService } from '../services/wake-lock-service.js'
 import { shellEvents } from '../services/shell-events.js'
 import {
   NOT_FOUND,
@@ -30,6 +32,7 @@ import {
   navigateHome,
   navigateToAccount,
   navigateToConfigAccessibility,
+  navigateToConfigWakeLock,
   navigateToConfigNotifications,
   navigateToConfigOrganization,
   navigateToConfigWebPush,
@@ -51,6 +54,7 @@ const SHELL_ROUTE_TITLES = {
   conta: 'Minha conta',
   'config-backend': 'Backend',
   'config-acessibilidade': 'Acessibilidade',
+  'config-tela': 'Tela ativa',
   'config-privacidade': 'Privacidade',
   'config-notificacoes': 'Notificações',
   'config-web-push': 'Web Push',
@@ -436,6 +440,17 @@ export class AppShell extends LitElement {
                           </md-list-item>
                         `
                       : ''}
+                    ${wakeLockService.isConfigured()
+                      ? html`
+                          <md-list-item
+                            type="button"
+                            @click=${() => this._selectDrawerItem(navigateToConfigWakeLock)}
+                          >
+                            <md-icon slot="start">screen_lock_portrait</md-icon>
+                            Tela ativa
+                          </md-list-item>
+                        `
+                      : ''}
                     ${pushService.isConfigured()
                       ? html`
                           <md-list-item
@@ -742,6 +757,11 @@ export class AppShell extends LitElement {
       case 'config-acessibilidade':
         if (accessibilityService.config.enabled) {
           return html`<config-accessibility-view></config-accessibility-view>`
+        }
+        return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
+      case 'config-tela':
+        if (wakeLockService.isConfigured()) {
+          return html`<config-wake-lock-view></config-wake-lock-view>`
         }
         return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
       case 'config-privacidade':

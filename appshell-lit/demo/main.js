@@ -252,5 +252,9 @@ createAppShell({
     'backend:reachable': ({ backend }) => console.log(`[demo] backend ${backend} respondendo`),
     'backend:unreachable': ({ backend, error }) => console.log(`[demo] backend ${backend} fora: ${error}`),
     'backend:unauthorized': ({ backend }) => console.log(`[demo] backend ${backend}: 401, mandar para o login`),
+    'wakelock:acquired': () => console.log('[demo] wake lock ativado (tela mantida acesa)'),
+    'wakelock:released': ({ reason }) => console.log(`[demo] wake lock liberado (${reason})`),
+    'wakelock:error': ({ error }) => console.log(`[demo] wake lock recusado (${error.name}: ${error.message})`),
+    'wakelock:change': ({ enabled }) => console.log(`[demo] preferência de tela ativa: ${enabled}`),
   },
 })

@@ -2,7 +2,14 @@
 
 > Shell de aplicação PWA desenvolvido em Lit 3.x, parte integrante do ecossistema de fundos `fzlbpms-funds` no monorepo `fzl-fund-ui`.
 
-O **AppShell** atua como a casca anfitriã e integradora para os Web Components do monorepo (`@fzl/webcomponents-lit`, `@fzl/design-tokens`, etc.). Ele provê roteamento client-side via hash (`#/`), gerenciamento de estado reativo, autenticação social (Google OAuth2 e Microsoft Entra ID), notificações Web Push, internacionalização (i18n), leitor de acessibilidade (TTS) e PWA offline.
+O **AppShell** atua como a casca anfitriã e integradora para os Web Components do monorepo (`@fzl/webcomponents-lit`, `@fzl/design-tokens`, etc.). Ele provê roteamento client-side via hash (`#/`), gerenciamento de estado reativo, autenticação social (Google OAuth2 e Microsoft Entra ID), notificações Web Push, **Screen Wake Lock API ativo por padrão (`navigator.wakeLock`)**, internacionalização (i18n), leitor de acessibilidade (TTS) e PWA offline.
+
+### 💡 Tela Ativa (Screen Wake Lock API)
+
+O AppShell mantém a tela do celular ativa enquanto o PWA estiver visível em primeiro plano via **Screen Wake Lock API** (`navigator.wakeLock`), configurada como **ativa por padrão** em `appshell.config.js` (`wakeLock: { enabled: true, defaultActive: true }`):
+* **Liberação e reativação automática:** o sistema operacional libera o bloqueio quando o usuário minimiza o PWA, troca de aba/app ou bloqueia a tela; o shell solicita novamente via `visibilitychange` ao retornar para primeiro plano.
+* **Controle pelo usuário:** acessível no menu em **Config ➔ Tela ativa** (`#/config/tela`) para ligar/desligar ou liberar na sessão atual.
+* **Uso programático em tarefas específicas:** `wakeLockService.request()` e `await wakeLockService.release()`.
 
 ---
 

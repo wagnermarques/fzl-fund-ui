@@ -28,6 +28,7 @@
  *                                          endereço antigo, cai aqui também)
  *   #/config/privacidade                -> consentimento do analytics
  *   #/config/acessibilidade             -> tema, fonte e tamanho do texto
+ *   #/config/tela                       -> Screen Wake Lock (manter a tela ativa)
  *   #/config/notificacoes               -> ligar/desligar o Web Push
  */
 
@@ -71,6 +72,10 @@ export const shellRoutes = [
   },
   { name: 'config-privacidade', match: pattern('config/privacidade') },
   { name: 'config-acessibilidade', match: pattern('config/acessibilidade') },
+  {
+    name: 'config-tela',
+    match: (segments) => pattern('config/tela')(segments) ?? pattern('config/wake-lock')(segments),
+  },
   { name: 'config-notificacoes', match: pattern('config/notificacoes') },
   { name: 'config-web-push', match: pattern('config/web-push') },
   { name: 'config-idioma', match: pattern('config/idioma') },
@@ -194,6 +199,10 @@ export function navigateToConfigPrivacy() {
 
 export function navigateToConfigAccessibility() {
   navigate('config/acessibilidade')
+}
+
+export function navigateToConfigWakeLock() {
+  navigate('config/tela')
 }
 
 export function navigateToConfigNotifications() {

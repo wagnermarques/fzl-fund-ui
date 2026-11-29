@@ -63,6 +63,10 @@ import { validateAppConfig } from './app-config.js'
  * @property {string} [text] Mensagem padrão ao compartilhar (padrão: título do app).
  * @property {string} [url] URL padrão ao compartilhar (padrão: URL atual da página).
  *
+ * @typedef {object} AppShellWakeLock
+ * @property {boolean} [enabled] Habilita o controle e a tela Config > Tela ativa (padrão: true).
+ * @property {boolean} [defaultActive] Mantém a tela ativa por padrão via Screen Wake Lock API (padrão: true).
+ *
  * @typedef {object} AppShellConfig
  * @property {string} [title] Nome do app. Por ambiente: VITE_APPSHELL_TITLE.
  * @property {string} [storagePrefix] Prefixo do localStorage (padrão: o name do package.json).
@@ -70,6 +74,7 @@ import { validateAppConfig } from './app-config.js'
  * @property {AppShellAnalytics} [analytics] Google Analytics 4.
  * @property {AppShellPush} [push] Web Push (os callbacks onSubscribe/onUnsubscribe ficam no createAppShell).
  * @property {AppShellShare | boolean} [share] Configuração do painel de compartilhamento social.
+ * @property {AppShellWakeLock | boolean} [wakeLock] Mantém a tela do celular ativa enquanto o PWA estiver visível em primeiro plano (padrão: ativo).
  * @property {boolean} [debug] Loga os eventos do shell no console.
  * @property {string} [base] Opção de build: base do Vite.
  * @property {object} [manifest] Opção de build: campos do manifest do PWA (name padrão: title).

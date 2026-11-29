@@ -77,8 +77,23 @@ gh workflow run deploy-appshell.yml -f target_ref=release
 
 ---
 
+## ♿ Centro de Testes de Acessibilidade (ARC Toolkit & WCAG 2.2)
+
+O AppShell inclui uma área dedicada no menu lateral de navegação com **6 views interativas de homologação de acessibilidade**, especialmente desenhadas para inspeção com a extensão **ARC Toolkit (TPGi)** no Chrome DevTools:
+
+* **Visão Geral & Hub ARC (`#/testes-acessibilidade`)**: Mapeamento de 25+ helpers do ARC Toolkit, critérios WCAG 2.2 e LBI.
+* **Estrutura & Semântica (`#/testes-acessibilidade/estrutura`)**: Headings (H1-H4), Landmarks HTML5/ARIA, Lists, Tables e Languages (pt-BR / en / es).
+* **Formulários & Mídia (`#/testes-acessibilidade/formularios-midia`)**: Rótulos `label for`, fieldset/legend, aria-invalid, imagens descritivas/decorativas e mídia rica com transcrição.
+* **Teclado & Navegabilidade (`#/testes-acessibilidade/teclado-foco`)**: Buttons, Links, Skip Link, Tab Order e boas práticas de tabindex (0 vs -1).
+* **ARIA & Regiões Vivas (`#/testes-acessibilidade/aria-live`)**: Regiões ativas `aria-live` (polite/assertive), Tabs WAI-ARIA, Accordion e integridade de IDs únicos.
+* **Espaçamento, Reflow & Contraste (`#/testes-acessibilidade/reflow-spacing`)**: Check Text Spacing (WCAG 1.4.12), Check Page Reflow a 320px sem scroll horizontal (WCAG 1.4.10) e contraste de cores AAA.
+
+---
+
 ## 📚 Documentação Complementar
 
+* [ADR 009: Testabilidade de Acessibilidade com ARC Toolkit, WCAG 2.2 e LBI](../docs/architecture/009-accessibility-testability-and-arc-toolkit.md)
+* [ADR 008: Arquitetura de Acessibilidade (WCAG 2.2 / LBI) e Leitor TTS](../docs/architecture/008-accessibility-architecture-and-widgets.md)
 * [Guia Completo de Deploy, CI/CD e Ambientes](./documentation/deploy.md)
 * [Especificação Arquitetural do AppShell](./documentation/specification.md)
 * [ADR 003: Integração do AppShell no Monorepo](../docs/architecture/003-appshell-in-monorepo.md)

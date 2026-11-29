@@ -4,6 +4,12 @@ import './home-view.js'
 import './components/components-view.js'
 import './developers-view.js'
 import './controllers/controllers-view.js'
+import './a11y-tests/a11y-overview-view.js'
+import './a11y-tests/a11y-structure-view.js'
+import './a11y-tests/a11y-forms-media-view.js'
+import './a11y-tests/a11y-keyboard-focus-view.js'
+import './a11y-tests/a11y-aria-live-view.js'
+import './a11y-tests/a11y-reflow-spacing-view.js'
 import { catalog, findComponent } from './components/catalog.js'
 import { controllers, findController } from './controllers/catalog.js'
 import { createAppShell, pattern } from '../src/index.js'
@@ -95,9 +101,79 @@ createAppShell({
       crumb: [{ label: 'Desenvolvedores' }],
       render: () => html`<developers-view></developers-view>`,
     },
+    // Rotas de Testes Específicos de Acessibilidade (ARC Toolkit / WCAG 2.2 / LBI)
+    {
+      name: 'testes-acessibilidade',
+      match: pattern('testes-acessibilidade'),
+      title: 'Testes de Acessibilidade (ARC Toolkit)',
+      crumb: [{ label: 'Testes de Acessibilidade' }],
+      render: () => html`<a11y-overview-view></a11y-overview-view>`,
+    },
+    {
+      name: 'testes-acessibilidade-estrutura',
+      match: pattern('testes-acessibilidade/estrutura'),
+      title: 'Estrutura & Semântica (ARC Toolkit)',
+      crumb: [
+        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
+        { label: 'Estrutura & Semântica' },
+      ],
+      render: () => html`<a11y-structure-view></a11y-structure-view>`,
+    },
+    {
+      name: 'testes-acessibilidade-formularios-midia',
+      match: pattern('testes-acessibilidade/formularios-midia'),
+      title: 'Formulários & Mídia (ARC Toolkit)',
+      crumb: [
+        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
+        { label: 'Formulários & Mídia' },
+      ],
+      render: () => html`<a11y-forms-media-view></a11y-forms-media-view>`,
+    },
+    {
+      name: 'testes-acessibilidade-teclado-foco',
+      match: pattern('testes-acessibilidade/teclado-foco'),
+      title: 'Teclado, Foco & Navegação (ARC Toolkit)',
+      crumb: [
+        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
+        { label: 'Teclado & Foco' },
+      ],
+      render: () => html`<a11y-keyboard-focus-view></a11y-keyboard-focus-view>`,
+    },
+    {
+      name: 'testes-acessibilidade-aria-live',
+      match: pattern('testes-acessibilidade/aria-live'),
+      title: 'ARIA & Regiões Vivas (ARC Toolkit)',
+      crumb: [
+        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
+        { label: 'ARIA & Regiões Vivas' },
+      ],
+      render: () => html`<a11y-aria-live-view></a11y-aria-live-view>`,
+    },
+    {
+      name: 'testes-acessibilidade-reflow-spacing',
+      match: pattern('testes-acessibilidade/reflow-spacing'),
+      title: 'Espaçamento, Reflow & Contraste (ARC Toolkit)',
+      crumb: [
+        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
+        { label: 'Espaçamento & Reflow' },
+      ],
+      render: () => html`<a11y-reflow-spacing-view></a11y-reflow-spacing-view>`,
+    },
   ],
   drawer: {
     sections: [
+      {
+        id: 'a11y-tests',
+        label: 'Acessibilidade & Testes ARC',
+        items: [
+          { label: 'Visão Geral & Hub ARC', icon: 'accessibility_new', href: '#/testes-acessibilidade' },
+          { label: 'Estrutura & Semântica', icon: 'account_tree', href: '#/testes-acessibilidade/estrutura' },
+          { label: 'Formulários & Mídia', icon: 'input', href: '#/testes-acessibilidade/formularios-midia' },
+          { label: 'Teclado & Navegabilidade', icon: 'keyboard', href: '#/testes-acessibilidade/teclado-foco' },
+          { label: 'ARIA & Regiões Vivas', icon: 'record_voice_over', href: '#/testes-acessibilidade/aria-live' },
+          { label: 'Espaçamento, Reflow & Contraste', icon: 'aspect_ratio', href: '#/testes-acessibilidade/reflow-spacing' },
+        ],
+      },
       {
         id: 'developers',
         label: 'Engenharia & Arquitetura',

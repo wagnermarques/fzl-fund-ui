@@ -58,6 +58,7 @@ All architectural decisions, styling conventions, and widget API specifications 
 4. [Component Specification Template](./docs/components/_template.md)
 5. [ADR 003: Appshell Lit dentro do monorepo](./docs/architecture/003-appshell-in-monorepo.md)
 6. [AppShell Overview, Release & Rollback Guide](./appshell-lit/README.md) (and [Full Deployment Guide](./appshell-lit/documentation/deploy.md))
+7. [ADR 009: Testabilidade de Acessibilidade com ARC Toolkit, WCAG 2.2 e LBI](./docs/architecture/009-accessibility-testability-and-arc-toolkit.md)
 
 ---
 

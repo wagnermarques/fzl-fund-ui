@@ -67,6 +67,21 @@ import { validateAppConfig } from './app-config.js'
  * @property {boolean} [enabled] Habilita o controle e a tela Config > Tela ativa (padrão: true).
  * @property {boolean} [defaultActive] Mantém a tela ativa por padrão via Screen Wake Lock API (padrão: true).
  *
+ * @typedef {object} AppShellWebRtcFeatures
+ * @property {boolean} [audio] Habilita áudio nas chamadas WebRTC (padrão: true quando webrtc habilitado).
+ * @property {boolean} [video] Habilita vídeo nas chamadas WebRTC (padrão: true).
+ * @property {boolean} [screenShare] Habilita compartilhamento de tela (padrão: true).
+ * @property {boolean} [dataChannel] Habilita chat e transferência P2P via RTCDataChannel (padrão: true).
+ *
+ * @typedef {object} AppShellWebRtc
+ * @property {boolean} [enabled] Ativa WebRTC no appshell e exibe Config > Áudio, Vídeo & WebRTC (padrão: false / opt-in).
+ * @property {string} [signalingUrl] URL WebSocket do servidor de sinalização. Por ambiente: VITE_APPSHELL_WEBRTC_SIGNALING_URL.
+ * @property {string[]} [iceServers] Lista de servidores STUN/TURN (padrão: ['stun:stun.l.google.com:19302']).
+ * @property {string} [turnBackend] Nome do backend em `backends` para buscar credenciais TURN efêmeras.
+ * @property {string} [turnPath] Caminho no `turnBackend` que devolve `{ iceServers: [...] }`.
+ * @property {boolean} [keepAwakeDuringCall] Mantém a tela ativa durante chamadas via wakeLockService (padrão: true).
+ * @property {AppShellWebRtcFeatures} [features] Recursos habilitados no app.
+ *
  * @typedef {object} AppShellConfig
  * @property {string} [title] Nome do app. Por ambiente: VITE_APPSHELL_TITLE.
  * @property {string} [storagePrefix] Prefixo do localStorage (padrão: o name do package.json).
@@ -75,6 +90,7 @@ import { validateAppConfig } from './app-config.js'
  * @property {AppShellPush} [push] Web Push (os callbacks onSubscribe/onUnsubscribe ficam no createAppShell).
  * @property {AppShellShare | boolean} [share] Configuração do painel de compartilhamento social.
  * @property {AppShellWakeLock | boolean} [wakeLock] Mantém a tela do celular ativa enquanto o PWA estiver visível em primeiro plano (padrão: ativo).
+ * @property {AppShellWebRtc | boolean} [webrtc] WebRTC opt-in (desligado por padrão para novos apps).
  * @property {boolean} [debug] Loga os eventos do shell no console.
  * @property {string} [base] Opção de build: base do Vite.
  * @property {object} [manifest] Opção de build: campos do manifest do PWA (name padrão: title).

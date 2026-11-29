@@ -423,4 +423,52 @@ describe('validateAppConfig — wakeLock', () => {
   })
 })
 
+describe('validateAppConfig — webrtc (opt-in)', () => {
+  it('desabilita WebRTC por padrão quando omitido, false ou null', () => {
+    expect(validateAppConfig({}).webrtc).toBeUndefined()
+    expect(() => validateAppConfig({ webrtc: false })).not.toThrow()
+    expect(() => validateAppConfig({ webrtc: null })).not.toThrow()
+  })
+
+  it('valida tipos e recusa chaves desconhecidas em webrtc', () => {
+    expect(() => validateAppConfig({ webrtc: true })).not.toThrow()
+    expect(() => validateAppConfig({ webrtc: { enabled: true, signalingUrl: 'wss://sig.test/ws' } })).not.toThrow()
+    expect(() => validateAppConfig({ webrtc: 'sim' })).toThrow(/"webrtc" deve ser um objeto ou boolean/)
+    expect(() => validateAppConfig({ webrtc: { unknownOpt: 1 } })).toThrow(/webrtc: "unknownOpt"/)
+    expect(() => validateAppConfig({ webrtc: { signalingUrl: 'http://invalid' } })).toThrow(
+      /"webrtc\.signalingUrl" deve começar com ws:\/\/, wss:\/\/ ou \//,
+    )
+    expect(() => validateAppConfig({ webrtc: { features: { badFlag: true } } })).toThrow(
+      /webrtc\.features: "badFlag"/,
+    )
+  })
+
+  it('mergeAppConfig mescla webrtc somente quando presente e permite desligar', () => {
+    expect(mergeAppConfig({ title: 'X' }, { title: 'Y' }).webrtc).toBeUndefined()
+    const file = {
+      webrtc: {
+        enabled: true,
+        signalingUrl: 'wss://a.test/ws',
+        features: { audio: true, video: true },
+      },
+    }
+    expect(mergeAppConfig({ webrtc: { features: { video: false } } }, file).webrtc).toEqual({
+      enabled: true,
+      signalingUrl: 'wss://a.test/ws',
+      features: { audio: true, video: false },
+    })
+    expect(mergeAppConfig({ webrtc: false }, file).webrtc).toBe(false)
+    expect(mergeAppConfig({ webrtc: null }, file).webrtc).toBeNull()
+  })
+
+  it('sobrescreve webrtc.signalingUrl via VITE_APPSHELL_WEBRTC_SIGNALING_URL', () => {
+    const { config, sources } = applyEnvOverrides(
+      { webrtc: { enabled: true, signalingUrl: '' } },
+      { VITE_APPSHELL_WEBRTC_SIGNALING_URL: 'wss://env.sig.test/ws' },
+    )
+    expect(config.webrtc.signalingUrl).toBe('wss://env.sig.test/ws')
+    expect(sources['webrtc.signalingUrl']).toBe('VITE_APPSHELL_WEBRTC_SIGNALING_URL')
+  })
+})
+
 

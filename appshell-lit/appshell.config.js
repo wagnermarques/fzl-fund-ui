@@ -37,6 +37,14 @@ export default defineAppShellConfig({
     enabled: true,
     defaultActive: true,
   },
+  // WebRTC (opt-in: false por padrão nos apps consumidores; ligado nesta demo).
+  webrtc: {
+    enabled: true,
+    signalingUrl: '',
+    iceServers: ['stun:stun.l.google.com:19302'],
+    keepAwakeDuringCall: true,
+    features: { audio: true, video: true, screenShare: true, dataChannel: true },
+  },
   // Cada app aponta para a sua própria propriedade do GA4 — o id vem do
   // ambiente (VITE_APPSHELL_ANALYTICS_ID); sem ele, o analytics não liga.
   analytics: {

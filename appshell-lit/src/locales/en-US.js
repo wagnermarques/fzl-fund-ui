@@ -23,6 +23,7 @@ export default {
     privacy: 'Privacy & Consent',
     language: 'Language & Region',
     wakeLock: 'Keep Screen Awake',
+    webrtc: 'WebRTC & P2P Calls',
   },
   a11y: {
     title: 'Accessibility',

@@ -11,6 +11,7 @@ import {
   validateOrganization,
   validateSocialAuth,
   validateWakeLock,
+  validateWebRtc,
 } from './app-config.js'
 import { accessibilityService } from './services/accessibility-service.js'
 import { authService, validateAuthProvider } from './services/auth-service.js'
@@ -22,6 +23,7 @@ import { notificationService } from './services/notification-service.js'
 import { organizationService } from './services/organization-service.js'
 import { pushService, validatePushConfig } from './services/push-service.js'
 import { wakeLockService } from './services/wake-lock-service.js'
+import { webrtcService } from './services/webrtc-service.js'
 import {
   SHELL_EVENTS,
   bridgeAuth,
@@ -32,6 +34,7 @@ import {
   bridgePush,
   bridgePreferences,
   bridgeWakeLock,
+  bridgeWebRtc,
   shellEvents,
 } from './services/shell-events.js'
 
@@ -225,6 +228,7 @@ export function validateConfig(config) {
     organization = null,
     socialAuth = undefined,
     wakeLock = undefined,
+    webrtc = undefined,
     on = {},
     debug = false,
   } = config
@@ -268,6 +272,7 @@ export function validateConfig(config) {
     organization: validateOrganization(organization, 'createAppShell'),
     socialAuth: validateSocialAuth(socialAuth, 'createAppShell'),
     wakeLock: validateWakeLock(wakeLock, 'createAppShell'),
+    webrtc: validateWebRtc(webrtc, 'createAppShell'),
     on: validateListeners(on),
     debug,
   }
@@ -291,6 +296,7 @@ function connectEvents({ on, debug }) {
     bridgePush(shellEvents, pushService),
     bridgeOrganization(shellEvents, organizationService),
     bridgeWakeLock(shellEvents, wakeLockService),
+    bridgeWebRtc(shellEvents, webrtcService),
     bridgeBackends(shellEvents, backendService),
     // Checagem de saúde dos backends quando faz sentido de novo: a rede
     // voltou (sempre) ou o app voltou ao primeiro plano (no máximo a cada
@@ -352,6 +358,7 @@ export function createAppShell(config) {
     organization,
     socialAuth,
     wakeLock,
+    webrtc,
     on,
     debug,
   } = validateConfig({ ...merged, push: withPushBackend(merged?.push) })
@@ -377,6 +384,7 @@ export function createAppShell(config) {
   // sai aqui como push:clicked, e o bloqueio de tela inicial sai como wakelock:acquired.
   pushService.use(push)
   wakeLockService.use(wakeLock)
+  webrtcService.use(webrtc)
   backendService.checkAll({ force: true })
 
   const shell = document.createElement('app-shell')

@@ -40,6 +40,15 @@ describe('validateConfig', () => {
         enabled: true,
         defaultActive: true,
       },
+      webrtc: {
+        enabled: false,
+        signalingUrl: '',
+        iceServers: ['stun:stun.l.google.com:19302'],
+        turnBackend: '',
+        turnPath: '',
+        keepAwakeDuringCall: false,
+        features: { audio: false, video: false, screenShare: false, dataChannel: false },
+      },
       on: {},
       debug: false,
     })
@@ -423,6 +432,40 @@ describe('validateConfig — wakeLock', () => {
       defaultActive: false,
     })
     expect(() => validateConfig({ ...base, wakeLock: 'sim' })).toThrow(/createAppShell: "wakeLock"/)
+  })
+})
+
+describe('validateConfig — webrtc (opt-in)', () => {
+  it('vem desligado por padrão (opt-in) e ativa com objeto ou boolean true', () => {
+    expect(validateConfig(base).webrtc).toEqual({
+      enabled: false,
+      signalingUrl: '',
+      iceServers: ['stun:stun.l.google.com:19302'],
+      turnBackend: '',
+      turnPath: '',
+      keepAwakeDuringCall: false,
+      features: { audio: false, video: false, screenShare: false, dataChannel: false },
+    })
+
+    const active = validateConfig({
+      ...base,
+      webrtc: {
+        enabled: true,
+        signalingUrl: 'wss://signal.exemplo.com/ws',
+        iceServers: ['stun:stun.l.google.com:19302'],
+        features: { screenShare: false },
+      },
+    }).webrtc
+
+    expect(active).toEqual({
+      enabled: true,
+      signalingUrl: 'wss://signal.exemplo.com/ws',
+      iceServers: ['stun:stun.l.google.com:19302'],
+      turnBackend: '',
+      turnPath: '',
+      keepAwakeDuringCall: true,
+      features: { audio: true, video: true, screenShare: false, dataChannel: true },
+    })
   })
 })
 

@@ -1,0 +1,276 @@
+import { LitElement, html, css } from 'lit'
+import { announce } from '../a11y/index.js'
+import { configSource } from '../app-config.js'
+import { webrtcService } from '../services/webrtc-service.js'
+
+/**
+ * Config > Áudio, Vídeo & WebRTC — diagnóstico de capacidades WebRTC,
+ * preferências de dispositivos locais (câmera, microfone e saída de áudio)
+ * e configuração do modo de sinalização. Carrega `<fzl-webrtc-device-check>`
+ * sob demanda apenas quando WebRTC está habilitado no app.
+ */
+export class ConfigWebRtcView extends LitElement {
+  static properties = {
+    _prefs: { state: true },
+    _cfg: { state: true },
+    _status: { state: true },
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 16px 24px 64px;
+      color: var(--md-sys-color-on-surface, #1d1b20);
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0 0 6px;
+    }
+    h2 {
+      font-size: 1.05rem;
+      margin: 0 0 12px;
+      color: var(--md-sys-color-primary, #6750a4);
+    }
+    .hint {
+      margin: 0 0 20px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--md-sys-color-on-surface-variant, #49454f);
+    }
+    .card {
+      margin-bottom: 20px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+      background: var(--md-sys-color-surface, #ffffff);
+    }
+    dl {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 8px 16px;
+      margin: 0;
+      font-size: 0.9rem;
+    }
+    dt {
+      color: var(--md-sys-color-on-surface-variant, #49454f);
+    }
+    dd {
+      margin: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .ok {
+      color: var(--md-sys-color-primary, #006a6a);
+    }
+    .warn {
+      color: var(--md-sys-color-error, #b3261e);
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .field label {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .field select,
+    .field input {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--md-sys-color-outline, #79747e);
+      background: var(--md-sys-color-surface, #ffffff);
+      color: inherit;
+      font: inherit;
+      font-size: 0.9rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .status {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--md-sys-color-primary-container, #e0f2f1);
+      color: var(--md-sys-color-on-primary-container, #004d40);
+      font-size: 0.875rem;
+    }
+  `
+
+  constructor() {
+    super()
+    this._prefs = webrtcService.getPreferences()
+    this._cfg = webrtcService.getConfig()
+    this._status = ''
+  }
+
+  connectedCallback() {
+    super.connectedCallback()
+    this._refresh()
+    import('@fzl/webcomponents-lit/webrtc-device-check').catch(() => {})
+    this._unsubscribe = webrtcService.subscribe(() => this._refresh())
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback()
+    this._unsubscribe?.()
+  }
+
+  _refresh() {
+    this._prefs = webrtcService.getPreferences()
+    this._cfg = webrtcService.getConfig()
+  }
+
+  _savePrefs(e) {
+    e?.preventDefault()
+    this._prefs = webrtcService.setPreferences({
+      preferredSignalingMode: this._prefs.preferredSignalingMode,
+      signalingUrlOverride: this._prefs.signalingUrlOverride,
+    })
+    this._status = 'Preferências WebRTC salvas neste aparelho.'
+    announce(this._status)
+  }
+
+  _resetPrefs() {
+    this._prefs = webrtcService.resetPreferences()
+    this._status = 'Preferências WebRTC restauradas para o padrão do app.'
+    announce(this._status)
+  }
+
+  _onDeviceChange(e) {
+    const { audioDeviceId = '', videoDeviceId = '', audioOutputId = '' } = e?.detail ?? {}
+    this._prefs = webrtcService.setPreferences({
+      audioDeviceId,
+      videoDeviceId,
+      audioOutputId,
+    })
+    this._status = 'Dispositivos de áudio e vídeo atualizados.'
+    announce(this._status)
+  }
+
+  render() {
+    const cfg = this._cfg
+    const signalingSource = configSource('webrtc.signalingUrl')
+    const iceList = Array.isArray(cfg?.iceServers) && cfg.iceServers.length > 0
+      ? cfg.iceServers.join(', ')
+      : 'stun:stun.l.google.com:19302'
+
+    return html`
+      <h1>Áudio, Vídeo &amp; WebRTC</h1>
+      <p class="hint">
+        Recursos em tempo real (chamadas P2P, compartilhamento de tela e canal de dados)
+        habilitados em <code>appshell.config.js</code>. Aplicações que não usam WebRTC mantêm essa
+        funcionalidade desligada por padrão.
+      </p>
+
+      <section class="card" aria-labelledby="webrtc-cap-heading">
+        <h2 id="webrtc-cap-heading">Capacidades do navegador e configuração</h2>
+        <dl>
+          <dt>RTCPeerConnection:</dt>
+          <dd class=${webrtcService.isSupported() ? 'ok' : 'warn'}>
+            ${webrtcService.isSupported() ? 'Suportado' : 'Não suportado neste navegador'}
+          </dd>
+
+          <dt>Câmera &amp; Microfone (getUserMedia):</dt>
+          <dd class=${webrtcService.isMediaSupported() ? 'ok' : 'warn'}>
+            ${webrtcService.isMediaSupported() ? 'Suportado' : 'Indisponível (requer HTTPS e permissão)'}
+          </dd>
+
+          <dt>Compartilhamento de tela:</dt>
+          <dd class=${webrtcService.isScreenShareSupported() ? 'ok' : 'warn'}>
+            ${webrtcService.isScreenShareSupported() ? 'Suportado' : 'Indisponível neste dispositivo'}
+          </dd>
+
+          <dt>Canal de dados P2P (RTCDataChannel):</dt>
+          <dd class=${webrtcService.isDataChannelSupported() ? 'ok' : 'warn'}>
+            ${webrtcService.isDataChannelSupported() ? 'Suportado' : 'Indisponível'}
+          </dd>
+
+          <dt>Servidores STUN / TURN:</dt>
+          <dd><code>${iceList}</code></dd>
+
+          <dt>Servidor de sinalização padrão:</dt>
+          <dd>
+            ${cfg?.signalingUrl ? html`<code>${cfg.signalingUrl}</code>` : 'Não definido (use Broadcast ou Convite Serverless)'}
+            ${signalingSource ? html` <span style="font-weight: normal; font-size: 0.8rem;">(origem: ${signalingSource})</span>` : ''}
+          </dd>
+
+          <dt>Tela ativa durante chamada:</dt>
+          <dd>${cfg?.keepAwakeDuringCall !== false ? 'Ativada automaticamente via Screen Wake Lock' : 'Desativada'}</dd>
+        </dl>
+      </section>
+
+      <section class="card" aria-labelledby="webrtc-prefs-heading">
+        <h2 id="webrtc-prefs-heading">Preferências de sinalização</h2>
+        <form @submit=${this._savePrefs}>
+          <div class="field">
+            <label for="webrtc-pref-mode">Modo padrão de conexão</label>
+            <select
+              id="webrtc-pref-mode"
+              .value=${this._prefs.preferredSignalingMode}
+              @change=${(e) => (this._prefs = { ...this._prefs, preferredSignalingMode: e.target.value })}
+            >
+              <option value="broadcast">Abas do Navegador (BroadcastChannel)</option>
+              <option value="manual">Convite Serverless (Copiar/Colar Link/SDP)</option>
+              <option value="websocket">Servidor WebSocket (wss://)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="webrtc-pref-url">Sobrescrever URL WebSocket (opcional neste aparelho)</label>
+            <input
+              id="webrtc-pref-url"
+              type="url"
+              placeholder="wss://signal.exemplo.com/ws"
+              .value=${this._prefs.signalingUrlOverride || ''}
+              @input=${(e) => (this._prefs = { ...this._prefs, signalingUrlOverride: e.target.value })}
+            />
+          </div>
+
+          <div class="actions">
+            <md-outlined-button type="submit">Salvar preferências</md-outlined-button>
+            <md-text-button type="button" @click=${this._resetPrefs}>Restaurar padrão</md-text-button>
+          </div>
+        </form>
+        ${this._status ? html`<div class="status" role="status">${this._status}</div>` : ''}
+      </section>
+
+      <section class="card" aria-labelledby="webrtc-devices-heading">
+        <h2 id="webrtc-devices-heading">Teste de dispositivos e conectividade STUN/ICE</h2>
+        <fzl-webrtc-device-check
+          .iceServers=${iceList}
+          .audioDeviceId=${this._prefs.audioDeviceId || ''}
+          .videoDeviceId=${this._prefs.videoDeviceId || ''}
+          .audioOutputId=${this._prefs.audioOutputId || ''}
+          @fzl-device-change=${this._onDeviceChange}
+        ></fzl-webrtc-device-check>
+      </section>
+
+      <section class="card" aria-labelledby="webrtc-demos-heading">
+        <h2 id="webrtc-demos-heading">Testar ao vivo no Catálogo</h2>
+        <div class="links">
+          <md-outlined-button href="#/componentes/webrtc-call">
+            Abrir Chamada Áudio/Vídeo &amp; Tela
+          </md-outlined-button>
+          <md-outlined-button href="#/componentes/webrtc-data-channel">
+            Abrir Canal de Dados &amp; Arquivos P2P
+          </md-outlined-button>
+        </div>
+      </section>
+    `
+  }
+}
+
+customElements.define('config-webrtc-view', ConfigWebRtcView)

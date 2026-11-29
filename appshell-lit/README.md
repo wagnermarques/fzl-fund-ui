@@ -11,6 +11,13 @@ O AppShell mantém a tela do celular ativa enquanto o PWA estiver visível em pr
 * **Controle pelo usuário:** acessível no menu em **Config ➔ Tela ativa** (`#/config/tela`) para ligar/desligar ou liberar na sessão atual.
 * **Uso programático em tarefas específicas:** `wakeLockService.request()` e `await wakeLockService.release()`.
 
+### 📹 WebRTC Opt-In (Áudio, Vídeo, Tela & Canal P2P)
+
+As funcionalidades WebRTC vêm **desligadas por padrão (`enabled: false`)** no esquema do AppShell para manter enxuto o bundle de aplicações que não utilizam comunicação em tempo real. Quando uma aplicação habilita `webrtc: { enabled: true, ... }` em `appshell.config.js` (como nesta demo):
+* **Rota & Menu Config:** exibe **Config ➔ WebRTC & Chamadas** (`#/config/webrtc`) com diagnóstico STUN/ICE, teste de câmera/microfone e preferências locais, carregando `<fzl-webrtc-device-check>` sob demanda.
+* **Sinergias automáticas:** integra com `wakeLockService` (mantém a tela acesa durante chamadas) e `networkService` (dispara `restartIce()` em troca de rede).
+* **Componentes Web & Controller:** `<fzl-webrtc-call>`, `<fzl-webrtc-device-check>`, `<fzl-webrtc-data-channel>` e `FzlWebRtcController` com sinalização plugável (`broadcast`, `manual` serverless por token/link, `websocket` e `custom`). Consulte o [ADR 010](../docs/architecture/010-webrtc-opt-in-architecture.md).
+
 ---
 
 ## 🚀 Comandos Principais (a partir da raiz do monorepo)

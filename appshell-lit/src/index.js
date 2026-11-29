@@ -29,6 +29,7 @@ export {
   navigateToAccount,
   navigateToConfigOrganization,
   navigateToConfigWakeLock,
+  navigateToConfigWebRtc,
   pattern,
 } from './router.js'
 export { analyticsService, track } from './services/analytics-service.js'
@@ -36,7 +37,8 @@ export { consentService } from './services/consent-service.js'
 export { accessibilityService }
 export { organizationService }
 export { wakeLockService } from './services/wake-lock-service.js'
-export { DEFAULT_MOCK_ORGANIZATION, validateSocialAuth, validateWakeLock } from './app-config.js'
+export { webrtcService } from './services/webrtc-service.js'
+export { DEFAULT_MOCK_ORGANIZATION, validateSocialAuth, validateWakeLock, validateWebRtc } from './app-config.js'
 export { i18nService } from './services/i18n-service.js'
 export { authService, localProvider } from './services/auth-service.js'
 export { BackendError, backend, backendService } from './services/backend-service.js'

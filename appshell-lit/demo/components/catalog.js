@@ -30,6 +30,9 @@ import documentPickerDoc from '../../../docs/components/document-picker.md?raw'
 import fileManagerDoc from '../../../docs/components/file-manager.md?raw'
 import socialLoginDoc from '../../../docs/components/social-login.md?raw'
 import richTextEditorDoc from '../../../docs/components/rich-text-editor.md?raw'
+import webrtcCallDoc from '../../../docs/components/webrtc-call.md?raw'
+import webrtcDeviceCheckDoc from '../../../docs/components/webrtc-device-check.md?raw'
+import webrtcDataChannelDoc from '../../../docs/components/webrtc-data-channel.md?raw'
 
 /** Categorias taxonômicas para classificação dos Web Components do ecossistema FZL. */
 export const componentCategories = [
@@ -1009,6 +1012,87 @@ export const catalog = [
         packageName: '@fzl/webcomponents-lit',
         manifest: litManifest,
         load: () => import('@fzl/webcomponents-lit/social-login'),
+      },
+    ],
+  },
+  {
+    id: 'webrtc-device-check',
+    category: 'multimedia',
+    categories: ['multimedia', 'mobile', 'system'],
+    name: 'WebRTC Device & STUN/ICE Check',
+    icon: 'perm_camera_mic',
+    summary:
+      'Diagnóstico pré-chamada para testar câmera, microfone (VU Meter), seleção de dispositivos de entrada/saída e conectividade STUN/TURN (coleta de candidatos ICE).',
+    doc: webrtcDeviceCheckDoc,
+    slotText: '',
+    initialValues: {
+      'ice-servers': 'stun:stun.l.google.com:19302',
+      'show-ice-check': true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-webrtc-device-check',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/webrtc-device-check'),
+      },
+    ],
+  },
+  {
+    id: 'webrtc-call',
+    category: 'multimedia',
+    categories: ['multimedia', 'mobile'],
+    name: 'WebRTC Chamada Áudio/Vídeo & Tela',
+    icon: 'video_call',
+    summary:
+      'Widget completo de videoconferência P2P 1:1 com troca de câmera, compartilhamento de tela via replaceTrack, chat P2P via RTCDataChannel e sinalização plugável (BroadcastChannel, Convite Serverless ou WebSocket).',
+    doc: webrtcCallDoc,
+    slotText: '',
+    initialValues: {
+      'signaling-mode': 'broadcast',
+      'room-id': 'sala-demo-fzl',
+      'display-name': 'Participante',
+      'ice-servers': 'stun:stun.l.google.com:19302',
+      'enable-screen-share': true,
+      'enable-chat': true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-webrtc-call',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/webrtc-call'),
+      },
+    ],
+  },
+  {
+    id: 'webrtc-data-channel',
+    category: 'multimedia',
+    categories: ['multimedia', 'data', 'mobile'],
+    name: 'WebRTC DataChannel & Arquivos P2P',
+    icon: 'sync_alt',
+    summary:
+      'Canal de dados WebRTC RTCDataChannel criptografado ponto a ponto (DTLS) para chat, payloads JSON e transferência de arquivos em chunks sem exigir câmera ou microfone.',
+    doc: webrtcDataChannelDoc,
+    slotText: '',
+    initialValues: {
+      'signaling-mode': 'broadcast',
+      'room-id': 'dados-demo-fzl',
+      'display-name': 'Par Local',
+      'ice-servers': 'stun:stun.l.google.com:19302',
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-webrtc-data-channel',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/webrtc-data-channel'),
       },
     ],
   },

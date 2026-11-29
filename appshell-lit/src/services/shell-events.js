@@ -55,6 +55,12 @@ export const SHELL_EVENTS = {
   'wakelock:released': '{ reason } — bloqueio de tela liberado (system | manual)',
   'wakelock:error': '{ error } — falha ou recusa do sistema ao solicitar bloqueio de tela',
   'wakelock:change': '{ enabled } — preferência de manter a tela ativa alterada',
+  'webrtc:call-started': '{ roomId, mode } — sessão ou chamada WebRTC iniciada',
+  'webrtc:call-ended': '{ roomId, reason } — sessão ou chamada WebRTC encerrada',
+  'webrtc:peer-connected': '{ peerId, roomId } — par remoto WebRTC conectado',
+  'webrtc:peer-disconnected': '{ peerId, reason } — par remoto WebRTC desconectado',
+  'webrtc:data-received': '{ topic, data, senderId } — payload recebido via RTCDataChannel',
+  'webrtc:error': '{ error } — erro de mídia, sinalização ou conexão WebRTC',
 }
 
 function requireKnown(name, where) {
@@ -215,4 +221,10 @@ export function bridgeOrganization(events, organization) {
 export function bridgeWakeLock(events, wakeLock) {
   if (!wakeLock?.subscribe) return () => {}
   return wakeLock.subscribe(({ type, ...detail }) => events.emit(`wakelock:${type}`, detail))
+}
+
+/** webrtc:* a partir do webrtcService. */
+export function bridgeWebRtc(events, webrtc) {
+  if (!webrtc?.subscribe) return () => {}
+  return webrtc.subscribe(({ type, ...detail }) => events.emit(`webrtc:${type}`, detail))
 }

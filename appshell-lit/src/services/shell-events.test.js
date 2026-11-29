@@ -7,6 +7,7 @@ import {
   bridgePreferences,
   bridgePush,
   bridgeWakeLock,
+  bridgeWebRtc,
   createShellEvents,
 } from './shell-events.js'
 
@@ -279,6 +280,26 @@ describe('bridgeNetwork e bridgePreferences', () => {
       ['wakelock:released', { reason: 'system' }],
       ['wakelock:error', { error: { name: 'NotAllowedError', message: 'Low battery' } }],
       ['wakelock:change', { enabled: false }],
+    ])
+  })
+
+  it('eventos do webrtcService viram webrtc:*', () => {
+    const events = createShellEvents()
+    const webrtc = fakeService()
+    const log = vi.fn()
+    events.onAny(log)
+    const off = bridgeWebRtc(events, webrtc)
+    webrtc.push({ type: 'call-started', roomId: 'sala-1', mode: 'manual' })
+    webrtc.push({ type: 'peer-connected', peerId: 'peer-2', roomId: 'sala-1' })
+    webrtc.push({ type: 'data-received', topic: 'chat', data: { ok: true }, senderId: 'peer-2' })
+    webrtc.push({ type: 'call-ended', roomId: 'sala-1', reason: 'local' })
+    off()
+    expect(webrtc.size).toBe(0)
+    expect(log.mock.calls).toEqual([
+      ['webrtc:call-started', { roomId: 'sala-1', mode: 'manual' }],
+      ['webrtc:peer-connected', { peerId: 'peer-2', roomId: 'sala-1' }],
+      ['webrtc:data-received', { topic: 'chat', data: { ok: true }, senderId: 'peer-2' }],
+      ['webrtc:call-ended', { roomId: 'sala-1', reason: 'local' }],
     ])
   })
 })

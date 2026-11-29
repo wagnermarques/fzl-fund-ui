@@ -107,6 +107,22 @@
       "types": "./dist/rich-text-editor.d.ts",
       "import": "./dist/rich-text-editor.js"
     },
+    "./webrtc": {
+      "types": "./dist/webrtc.d.ts",
+      "import": "./dist/webrtc.js"
+    },
+    "./webrtc-call": {
+      "types": "./dist/webrtc-call.d.ts",
+      "import": "./dist/webrtc-call.js"
+    },
+    "./webrtc-device-check": {
+      "types": "./dist/webrtc-device-check.d.ts",
+      "import": "./dist/webrtc-device-check.js"
+    },
+    "./webrtc-data-channel": {
+      "types": "./dist/webrtc-data-channel.d.ts",
+      "import": "./dist/webrtc-data-channel.js"
+    },
     "./controllers": {
       "types": "./dist/controllers.d.ts",
       "import": "./dist/controllers.js"

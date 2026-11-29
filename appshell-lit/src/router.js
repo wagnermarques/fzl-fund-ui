@@ -29,6 +29,7 @@
  *   #/config/privacidade                -> consentimento do analytics
  *   #/config/acessibilidade             -> tema, fonte e tamanho do texto
  *   #/config/tela                       -> Screen Wake Lock (manter a tela ativa)
+ *   #/config/webrtc                     -> WebRTC opt-in (áudio, vídeo, tela e P2P)
  *   #/config/notificacoes               -> ligar/desligar o Web Push
  */
 
@@ -76,6 +77,7 @@ export const shellRoutes = [
     name: 'config-tela',
     match: (segments) => pattern('config/tela')(segments) ?? pattern('config/wake-lock')(segments),
   },
+  { name: 'config-webrtc', match: pattern('config/webrtc') },
   { name: 'config-notificacoes', match: pattern('config/notificacoes') },
   { name: 'config-web-push', match: pattern('config/web-push') },
   { name: 'config-idioma', match: pattern('config/idioma') },
@@ -203,6 +205,10 @@ export function navigateToConfigAccessibility() {
 
 export function navigateToConfigWakeLock() {
   navigate('config/tela')
+}
+
+export function navigateToConfigWebRtc() {
+  navigate('config/webrtc')
 }
 
 export function navigateToConfigNotifications() {

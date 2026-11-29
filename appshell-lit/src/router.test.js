@@ -84,6 +84,7 @@ describe('resolveRoute', () => {
     expect(resolveRoute('#/config/acessibilidade').name).toBe('config-acessibilidade')
     expect(resolveRoute('#/config/tela').name).toBe('config-tela')
     expect(resolveRoute('#/config/wake-lock').name).toBe('config-tela')
+    expect(resolveRoute('#/config/webrtc').name).toBe('config-webrtc')
     expect(resolveRoute('#/config/idioma').name).toBe('config-idioma')
     expect(resolveRoute('#/config/organizacao').name).toBe('config-organizacao')
     expect(resolveRoute('#/config/organization').name).toBe('config-organizacao')

@@ -23,6 +23,7 @@ export default {
     privacy: 'Privacidade & Consentimento',
     language: 'Idioma e Região',
     wakeLock: 'Tela Ativa',
+    webrtc: 'WebRTC & Chamadas P2P',
   },
   a11y: {
     title: 'Acessibilidade',

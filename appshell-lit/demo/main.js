@@ -256,5 +256,11 @@ createAppShell({
     'wakelock:released': ({ reason }) => console.log(`[demo] wake lock liberado (${reason})`),
     'wakelock:error': ({ error }) => console.log(`[demo] wake lock recusado (${error.name}: ${error.message})`),
     'wakelock:change': ({ enabled }) => console.log(`[demo] preferência de tela ativa: ${enabled}`),
+    'webrtc:call-started': ({ roomId, mode }) => console.log(`[demo] WebRTC chamada iniciada (sala=${roomId}, modo=${mode})`),
+    'webrtc:call-ended': ({ roomId, reason }) => console.log(`[demo] WebRTC chamada encerrada (sala=${roomId}, motivo=${reason})`),
+    'webrtc:peer-connected': ({ peerId }) => console.log(`[demo] WebRTC peer conectado: ${peerId ?? '-'}`),
+    'webrtc:peer-disconnected': ({ peerId }) => console.log(`[demo] WebRTC peer desconectado: ${peerId ?? '-'}`),
+    'webrtc:data-received': ({ channel, kind }) => console.log(`[demo] WebRTC dados recebidos (${channel ?? 'default'}/${kind ?? 'text'})`),
+    'webrtc:error': ({ error }) => console.log(`[demo] WebRTC erro (${error?.name}: ${error?.message})`),
   },
 })

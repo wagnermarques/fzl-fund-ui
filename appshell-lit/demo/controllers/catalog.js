@@ -8,6 +8,7 @@ import socialAuthDoc from '../../../docs/controllers/social-auth.md?raw'
 import cloudUploadDoc from '../../../docs/controllers/cloud-upload.md?raw'
 import personalCloudDocsDoc from '../../../docs/controllers/personal-cloud-docs.md?raw'
 import docxReaderDoc from '../../../docs/controllers/docx-reader.md?raw'
+import webrtcDoc from '../../../docs/controllers/webrtc.md?raw'
 
 export { overviewDoc }
 
@@ -33,6 +34,11 @@ export const controllerGroups = [
     id: 'content',
     name: 'Conteúdo',
     description: 'Leitura estruturada de documentos.',
+  },
+  {
+    id: 'realtime',
+    name: 'Comunicação em Tempo Real (WebRTC)',
+    description: 'Chamadas P2P áudio/vídeo, tela e RTCDataChannel com Perfect Negotiation.',
   },
 ]
 
@@ -122,6 +128,16 @@ export const controllers = [
     icon: 'article',
     summary: 'Leitura de .docx (OOXML nativo) e texto, com busca, zoom e study-verses.',
     doc: docxReaderDoc,
+  },
+  {
+    id: 'webrtc',
+    name: 'FzlWebRtcController',
+    group: 'realtime',
+    parent: 'base',
+    icon: 'video_call',
+    summary:
+      'W3C Perfect Negotiation, mídia local/remota, compartilhamento de tela (replaceTrack), sinalização plugável e RTCDataChannel.',
+    doc: webrtcDoc,
   },
 ]
 

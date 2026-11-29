@@ -46,3 +46,4 @@ export * from './components/google-doc-editor/google-doc-editor.types';
 export * from './components/google-doc-editor/google-doc-editor.component';
 export * from './components/rich-text-editor/rich-text-editor.types';
 export * from './components/rich-text-editor/rich-text-editor.component';
+export * from './components/webrtc';

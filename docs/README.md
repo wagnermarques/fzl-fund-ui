@@ -34,6 +34,7 @@ flowchart LR
 - [ADR-007: Plataformas de Gestão de Consentimento (CMPs), Cookiebot e Alternativas Livres](./architecture/007-consent-management-platforms-and-cookiebot.md)
 - [ADR-008: Arquitetura de Acessibilidade (WCAG 2.2 / LBI), Leitor de Texto em Voz Alta (TTS) e Catálogo de Widgets](./architecture/008-accessibility-architecture-and-widgets.md)
 - [ADR-009: Testabilidade de Acessibilidade (Accessibility Testability), ARC Toolkit e Normas Regulatórias (WCAG 2.2, WAI-ARIA 1.2, LBI)](./architecture/009-accessibility-testability-and-arc-toolkit.md)
+- [ADR-010: Arquitetura Opt-In de WebRTC (Áudio, Vídeo, Tela e P2P `RTCDataChannel`)](./architecture/010-webrtc-opt-in-architecture.md)
 
 ### Feature Roadmaps & Planning (`docs/roadmap/`)
 - [Internationalization (i18n) & Localization (l10n) Roadmap](./roadmap/i18n-roadmap.md)
@@ -42,5 +43,11 @@ flowchart LR
 - [Consuming `<fzl-*>` Widgets in Host Applications (Angular, React, Vue, Plain HTML)](./guides/host-integration.md)
 - [AppShell Deployment, Release Strategy & Rollback Guide](../appshell-lit/documentation/deploy.md)
 
+### Controllers (`docs/controllers/`)
+- [`FzlWebRtcController` — Controller Reativo WebRTC & Sinalização Plugável](./controllers/webrtc.md)
+
 ### Component Specifications (`docs/components/`)
 - [Component Specification Template (`_template.md`)](./components/_template.md)
+- [`<fzl-webrtc-call>` — Chamada Áudio/Vídeo, Compartilhamento de Tela & Chat P2P](./components/webrtc-call.md)
+- [`<fzl-webrtc-device-check>` — Diagnóstico de Câmera, Microfone & STUN/ICE](./components/webrtc-device-check.md)
+- [`<fzl-webrtc-data-channel>` — Canal de Dados, JSON & Transferência P2P de Arquivos](./components/webrtc-data-channel.md)

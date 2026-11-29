@@ -32,6 +32,10 @@ export default defineConfig({
         'social-login': resolve(__dirname, 'src/components/social-login/social-login.component.ts'),
         'google-doc-editor': resolve(__dirname, 'src/components/google-doc-editor/google-doc-editor.component.ts'),
         'rich-text-editor': resolve(__dirname, 'src/components/rich-text-editor/rich-text-editor.component.ts'),
+        webrtc: resolve(__dirname, 'src/components/webrtc/index.ts'),
+        'webrtc-call': resolve(__dirname, 'src/components/webrtc/webrtc-call.component.ts'),
+        'webrtc-device-check': resolve(__dirname, 'src/components/webrtc/webrtc-device-check.component.ts'),
+        'webrtc-data-channel': resolve(__dirname, 'src/components/webrtc/webrtc-data-channel.component.ts'),
         'controllers': resolve(__dirname, 'src/controllers/index.ts')
       },
       formats: ['es']

@@ -25,6 +25,7 @@ import { consentService } from '../services/consent-service.js'
 import { organizationService } from '../services/organization-service.js'
 import { pushService } from '../services/push-service.js'
 import { wakeLockService } from '../services/wake-lock-service.js'
+import { webrtcService } from '../services/webrtc-service.js'
 import { shellEvents } from '../services/shell-events.js'
 import {
   NOT_FOUND,
@@ -33,6 +34,7 @@ import {
   navigateToAccount,
   navigateToConfigAccessibility,
   navigateToConfigWakeLock,
+  navigateToConfigWebRtc,
   navigateToConfigNotifications,
   navigateToConfigOrganization,
   navigateToConfigWebPush,
@@ -55,6 +57,7 @@ const SHELL_ROUTE_TITLES = {
   'config-backend': 'Backend',
   'config-acessibilidade': 'Acessibilidade',
   'config-tela': 'Tela ativa',
+  'config-webrtc': 'WebRTC (Áudio, Vídeo & P2P)',
   'config-privacidade': 'Privacidade',
   'config-notificacoes': 'Notificações',
   'config-web-push': 'Web Push',
@@ -451,6 +454,17 @@ export class AppShell extends LitElement {
                           </md-list-item>
                         `
                       : ''}
+                    ${webrtcService.isConfigured()
+                      ? html`
+                          <md-list-item
+                            type="button"
+                            @click=${() => this._selectDrawerItem(navigateToConfigWebRtc)}
+                          >
+                            <md-icon slot="start">video_call</md-icon>
+                            WebRTC & Chamadas
+                          </md-list-item>
+                        `
+                      : ''}
                     ${pushService.isConfigured()
                       ? html`
                           <md-list-item
@@ -762,6 +776,12 @@ export class AppShell extends LitElement {
       case 'config-tela':
         if (wakeLockService.isConfigured()) {
           return html`<config-wake-lock-view></config-wake-lock-view>`
+        }
+        return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
+      case 'config-webrtc':
+        if (webrtcService.isConfigured()) {
+          import('./config-webrtc-view.js')
+          return html`<config-webrtc-view></config-webrtc-view>`
         }
         return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
       case 'config-privacidade':

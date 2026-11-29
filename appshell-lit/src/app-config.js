@@ -50,6 +50,7 @@ const KNOWN_KEYS = [
   'organization',
   'socialAuth',
   'wakeLock',
+  'webrtc',
   'base',
   'manifest',
   'includeAssets',
@@ -98,6 +99,25 @@ export const SOCIAL_AUTH_KEYS = [
   'providers',
 ]
 export const WAKE_LOCK_KEYS = ['enabled', 'defaultActive']
+
+export const WEBRTC_KEYS = [
+  'enabled',
+  'signaling',
+  'signalingUrl',
+  'channelName',
+  'iceServers',
+  'turnBackend',
+  'turnPath',
+  'keepAwakeDuringCall',
+  'requireConsent',
+  'features',
+]
+
+export const WEBRTC_FEATURE_KEYS = ['audio', 'video', 'screenShare', 'dataChannel', 'fileTransfer']
+
+export const WEBRTC_SIGNALING_MODES = ['manual', 'broadcast', 'websocket', 'custom']
+
+export const DEFAULT_WEBRTC_ICE_SERVERS = ['stun:stun.l.google.com:19302']
 
 export const DEFAULT_MOCK_ORGANIZATION = {
   enabled: true,
@@ -151,6 +171,7 @@ export const OVERRIDABLE_PATHS = [
   'socialAuth.microsoftTenantId',
   'socialAuth.googleScopes',
   'socialAuth.microsoftScopes',
+  'webrtc.signalingUrl',
 ]
 
 /** Nomes antigos, aceitos abaixo dos VITE_APPSHELL_*. */
@@ -479,6 +500,105 @@ export function validateWakeLock(wakeLock, where = CONFIG_FILE) {
   return { enabled: true, defaultActive }
 }
 
+/** Valida a configuração opt-in de WebRTC (`webrtc.enabled` é false por padrão). */
+export function validateWebRtc(webrtc, where = 'createAppShell') {
+  const err = (message) => {
+    throw new Error(`${where}: ${message}`)
+  }
+  const disabled = () => ({
+    enabled: false,
+    signalingUrl: '',
+    iceServers: [...DEFAULT_WEBRTC_ICE_SERVERS],
+    turnBackend: '',
+    turnPath: '',
+    keepAwakeDuringCall: false,
+    features: { audio: false, video: false, screenShare: false, dataChannel: false },
+  })
+  if (webrtc === undefined || webrtc === null || webrtc === false) return disabled()
+  if (webrtc === true) {
+    return {
+      enabled: true,
+      signalingUrl: '',
+      iceServers: [...DEFAULT_WEBRTC_ICE_SERVERS],
+      turnBackend: '',
+      turnPath: '',
+      keepAwakeDuringCall: true,
+      features: { audio: true, video: true, screenShare: true, dataChannel: true },
+    }
+  }
+  if (!isPlainObject(webrtc)) {
+    err('"webrtc" deve ser um objeto ou boolean')
+  }
+  const checkKeys = (obj, known, prefix) => {
+    for (const key of Object.keys(obj)) {
+      if (!known.includes(key)) {
+        err(`${prefix}"${key}" não é uma opção conhecida (use ${known.map((k) => `"${k}"`).join(', ')})`)
+      }
+    }
+  }
+  checkKeys(webrtc, WEBRTC_KEYS, 'webrtc: ')
+  const {
+    enabled = false,
+    signalingUrl = '',
+    iceServers = [...DEFAULT_WEBRTC_ICE_SERVERS],
+    turnBackend = '',
+    turnPath = '',
+    keepAwakeDuringCall = true,
+    features = {},
+  } = webrtc
+  if (typeof enabled !== 'boolean') err('"webrtc.enabled" deve ser true ou false')
+  if (typeof signalingUrl !== 'string') err('"webrtc.signalingUrl" deve ser texto')
+  const trimmedUrl = signalingUrl.trim()
+  if (trimmedUrl && !/^(wss?:\/\/|\/)/.test(trimmedUrl)) {
+    err('"webrtc.signalingUrl" deve começar com ws://, wss:// ou /')
+  }
+  if (!Array.isArray(iceServers)) err('"webrtc.iceServers" deve ser uma lista')
+  for (const server of iceServers) {
+    if (typeof server === 'string') {
+      if (!server.trim()) err('"webrtc.iceServers" não pode conter strings vazias')
+    } else if (isPlainObject(server)) {
+      if (!server.urls || (typeof server.urls !== 'string' && !Array.isArray(server.urls))) {
+        err('Cada objeto em "webrtc.iceServers" precisa de "urls"')
+      }
+    } else {
+      err('Cada entrada em "webrtc.iceServers" deve ser string (stun:/turn:) ou objeto { urls }')
+    }
+  }
+  if (typeof turnBackend !== 'string') err('"webrtc.turnBackend" deve ser texto')
+  if (typeof turnPath !== 'string') err('"webrtc.turnPath" deve ser texto')
+  if (typeof keepAwakeDuringCall !== 'boolean') err('"webrtc.keepAwakeDuringCall" deve ser true ou false')
+  if (!isPlainObject(features)) err('"webrtc.features" deve ser um objeto')
+  checkKeys(features, WEBRTC_FEATURE_KEYS, 'webrtc.features: ')
+  for (const key of WEBRTC_FEATURE_KEYS) {
+    if (features[key] !== undefined && typeof features[key] !== 'boolean') {
+      err(`"webrtc.features.${key}" deve ser true ou false`)
+    }
+  }
+  if (enabled === false) {
+    return {
+      ...disabled(),
+      signalingUrl: trimmedUrl,
+      iceServers: [...iceServers],
+      turnBackend,
+      turnPath,
+    }
+  }
+  return {
+    enabled: true,
+    signalingUrl: trimmedUrl,
+    iceServers: [...iceServers],
+    turnBackend,
+    turnPath,
+    keepAwakeDuringCall,
+    features: {
+      audio: features.audio ?? true,
+      video: features.video ?? true,
+      screenShare: features.screenShare ?? true,
+      dataChannel: features.dataChannel ?? true,
+    },
+  }
+}
+
 /** Valida o appshell.config.js (as opções de acessibilidade ficam com
  *  resolveAccessibility, no defineAppShellConfig). Devolve a própria config. */
 export function validateAppConfig(config) {
@@ -520,6 +640,7 @@ export function validateAppConfig(config) {
   if (config.organization !== undefined) validateOrganization(config.organization, CONFIG_FILE)
   if (config.socialAuth !== undefined) validateSocialAuth(config.socialAuth, CONFIG_FILE)
   if (config.wakeLock !== undefined) validateWakeLock(config.wakeLock, CONFIG_FILE)
+  if (config.webrtc !== undefined) validateWebRtc(config.webrtc, CONFIG_FILE)
 
   if (share !== undefined) {
     if (typeof share !== 'boolean') {
@@ -704,6 +825,32 @@ export function mergeAppConfig(config, file = appConfig.config) {
     }
   } else if (config.wakeLock === null) {
     merged.wakeLock = null
+  }
+  if (config.webrtc !== null && (file.webrtc !== undefined || config.webrtc !== undefined)) {
+    if (config.webrtc === false || (config.webrtc === undefined && file.webrtc === false)) {
+      merged.webrtc = false
+    } else {
+      const fileWebRtc = isPlainObject(file.webrtc)
+        ? file.webrtc
+        : file.webrtc
+          ? { enabled: true }
+          : {}
+      const configWebRtc = isPlainObject(config.webrtc)
+        ? config.webrtc
+        : config.webrtc
+          ? { enabled: true }
+          : {}
+      const nextWebRtc = { ...fileWebRtc, ...configWebRtc }
+      if (isPlainObject(fileWebRtc.features) || isPlainObject(configWebRtc.features)) {
+        nextWebRtc.features = {
+          ...(isPlainObject(fileWebRtc.features) ? fileWebRtc.features : {}),
+          ...(isPlainObject(configWebRtc.features) ? configWebRtc.features : {}),
+        }
+      }
+      merged.webrtc = nextWebRtc
+    }
+  } else if (config.webrtc === null) {
+    merged.webrtc = null
   }
   return merged
 }

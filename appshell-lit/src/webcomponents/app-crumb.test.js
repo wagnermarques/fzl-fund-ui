@@ -43,6 +43,11 @@ describe('resolveRouteCrumbs', () => {
       { label: 'Config' },
       { label: 'Tela ativa' },
     ])
+    expect(resolveRouteCrumbs({ name: 'config-webrtc' })).toEqual([
+      { label: 'Início', href: '#/' },
+      { label: 'Config' },
+      { label: 'Áudio, Vídeo & WebRTC' },
+    ])
     expect(resolveRouteCrumbs({ name: 'conta-alterar-senha' })).toEqual([
       { label: 'Início', href: '#/' },
       { label: 'Conta', href: '#/conta' },

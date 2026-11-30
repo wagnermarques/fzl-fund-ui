@@ -29,6 +29,19 @@ import '@fzl/webcomponents-lit/webrtc-call'
 
 ---
 
+## Cross-Device Tutorial (Laptop ↔ Smartphone)
+
+Assista ao vídeo tutorial passo a passo ([`webrtc-cross-device-tutorial.mp4`](../../appshell-lit/public/tutorials/webrtc-cross-device-tutorial.mp4), legendas [EN](../../appshell-lit/public/tutorials/webrtc-cross-device-tutorial.en.vtt) / [PT-BR](../../appshell-lit/public/tutorials/webrtc-cross-device-tutorial.pt-BR.vtt)) ou também diretamente em `#/config/webrtc`:
+
+1. **Zero Backend (`signaling-mode="manual"` — Convite Serverless):**
+   - **Aparelho A (Anfitrião):** clique em **Gerar Código de Convite**, copie o token/link (`?webrtcToken=...`) e envie ao outro aparelho via WhatsApp, Telegram ou e-mail.
+   - **Aparelho B (Convidado):** cole o convite na **Etapa 2**, toque em **Aceitar Convite & Gerar Resposta**, copie o código de resposta e devolva ao Anfitrião.
+   - **Aparelho A:** cole a resposta na **Etapa 3** e clique em **Conectar P2P**.
+2. **Sala Automática (`signaling-mode="websocket"`):**
+   - Configure `signaling-url` (ou `VITE_APPSHELL_WEBRTC_SIGNALING_URL`), informe o mesmo `room-id` nos dois aparelhos e clique em **Entrar na Sala**.
+
+---
+
 ## API Reference
 
 <!-- CEM:START -->

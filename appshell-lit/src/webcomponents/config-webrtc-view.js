@@ -269,6 +269,48 @@ export class ConfigWebRtcView extends LitElement {
           </md-outlined-button>
         </div>
       </section>
+
+      <section class="card" aria-labelledby="webrtc-tutorial-heading">
+        <h2 id="webrtc-tutorial-heading">Tutorial em Vídeo: Conectando Dois Aparelhos Diferentes</h2>
+        <p class="hint" style="margin-bottom: 12px;">
+          Passo a passo completo mostrando como duas pessoas em aparelhos distintos (notebook no
+          Wi-Fi e celular no 4G/5G) se comunicam via WebRTC com Convite Serverless ou Sala WebSocket.
+        </p>
+        <video
+          controls
+          preload="metadata"
+          style="width: 100%; border-radius: 10px; background: #0f172a; display: block;"
+          aria-label="Tutorial em vídeo: comunicação WebRTC entre dispositivos diferentes"
+        >
+          <source src="tutorials/webrtc-cross-device-tutorial.mp4" type="video/mp4" />
+          <track
+            kind="captions"
+            src="tutorials/webrtc-cross-device-tutorial.pt-BR.vtt"
+            srclang="pt-BR"
+            label="Português (Brasil)"
+            default
+          />
+          <track
+            kind="captions"
+            src="tutorials/webrtc-cross-device-tutorial.en.vtt"
+            srclang="en"
+            label="English"
+          />
+          Seu navegador não suporta reprodução de vídeo HTML5.
+        </video>
+        <details style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);">
+          <summary style="font-weight: 600; cursor: pointer;">
+            Abrir Transcrição &amp; Resumo Passo a Passo
+          </summary>
+          <ol style="margin: 10px 0 0; padding-left: 20px; font-size: 0.875rem; line-height: 1.55;">
+            <li><strong>Diagnóstico pré-chamada (<code>#/config/webrtc</code>):</strong> valide câmera, microfone, candidatos STUN/ICE e manutenção da tela ativa (Wake Lock).</li>
+            <li><strong>Convite Serverless — Etapa 1 (Anfitrião no Notebook):</strong> em <code>#/componentes/webrtc-call</code>, escolha <em>Convite Serverless</em>, clique em <em>Gerar Código de Convite</em>, copie e envie pelo WhatsApp/Telegram/e-mail.</li>
+            <li><strong>Convite Serverless — Etapa 2 (Convidado no Celular):</strong> cole o código recebido, toque em <em>Aceitar Convite &amp; Gerar Resposta</em> e envie a resposta de volta.</li>
+            <li><strong>Conexão P2P ao Vivo — Etapa 3:</strong> o anfitrião cola a resposta em Step 3 e clica em <em>Conectar P2P</em>. Áudio, vídeo, compartilhamento de tela e arquivos fluem criptografados (DTLS/SRTP).</li>
+            <li><strong>Modo Automático WebSocket (<code>wss://</code>):</strong> informe o servidor de sinalização, digite a mesma sala nos dois aparelhos e clique em <em>Entrar na Sala</em>.</li>
+          </ol>
+        </details>
+      </section>
     `
   }
 }

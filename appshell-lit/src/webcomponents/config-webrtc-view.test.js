@@ -47,6 +47,13 @@ describe('ConfigWebRtcView (<config-webrtc-view>)', () => {
     expect(text).toContain('stun:stun.l.google.com:19302')
     expect(text).toContain('wss://signal.fzl.test/ws')
     expect(el.shadowRoot.querySelector('fzl-webrtc-device-check')).not.toBeNull()
+
+    const video = el.shadowRoot.querySelector('video')
+    expect(video).not.toBeNull()
+    expect(video.querySelector('source')?.getAttribute('src')).toBe('tutorials/webrtc-cross-device-tutorial.mp4')
+    const tracks = [...video.querySelectorAll('track[kind="captions"]')]
+    expect(tracks.map((t) => t.getAttribute('srclang'))).toEqual(['pt-BR', 'en'])
+    expect(el.shadowRoot.querySelector('details summary')?.textContent).toContain('Abrir Transcrição')
   })
 
   it('salva e restaura preferências locais de sinalização e dispositivos', async () => {

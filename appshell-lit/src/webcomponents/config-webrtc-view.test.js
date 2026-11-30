@@ -95,4 +95,30 @@ describe('ConfigWebRtcView (<config-webrtc-view>)', () => {
     expect(webrtcService.getPreferences().preferredSignalingMode).toBe('broadcast')
     expect(webrtcService.getEffectiveSignalingUrl()).toBe('wss://signal.fzl.test/ws')
   })
+
+  it('exibe diagnóstico de navegador e aviso Brave PWA Standalone quando detectado', async () => {
+    const spy = vi.spyOn(webrtcService, 'diagnoseBrowser').mockResolvedValueOnce({
+      isBrave: true,
+      browserName: 'Brave',
+      isPwaStandalone: true,
+      isSecureContext: true,
+      origin: 'https://wagnermarques.github.io',
+      protocol: 'https:',
+      cameraPermission: 'prompt',
+      microphonePermission: 'prompt',
+    })
+
+    el = document.createElement('config-webrtc-view')
+    document.body.appendChild(el)
+    await vi.waitFor(() => {
+      el.requestUpdate()
+      expect(el.shadowRoot.textContent).toContain('PWA Instalado (Standalone)')
+    })
+
+    const text = el.shadowRoot.textContent
+    expect(text).toContain('Brave')
+    expect(text).toContain('brave://settings/privacy')
+    expect(text).toContain('Ctrl + T')
+    spy.mockRestore()
+  })
 })

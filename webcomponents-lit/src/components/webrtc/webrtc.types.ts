@@ -68,12 +68,67 @@ export interface FzlMediaDeviceGroup {
   audioOutputs: MediaDeviceInfo[];
 }
 
+export type FzlPermissionState = 'granted' | 'prompt' | 'denied' | 'unsupported';
+
+export type FzlBrowserName =
+  | 'Brave'
+  | 'Firefox'
+  | 'Safari'
+  | 'Edge'
+  | 'Chromium/Chrome'
+  | 'Unknown';
+
+export interface FzlBrowserEnvironmentReport {
+  browserName: FzlBrowserName;
+  isBrave: boolean;
+  isPwaStandalone: boolean;
+  isSecureContext: boolean;
+  origin: string;
+  protocol: string;
+  rtcSupported: boolean;
+  mediaSupported: boolean;
+  screenShareSupported: boolean;
+  dataChannelSupported: boolean;
+  cameraPermission: FzlPermissionState;
+  microphonePermission: FzlPermissionState;
+  deviceLabelsAnonymized: boolean;
+}
+
+export type FzlIceCandidateType = 'host' | 'srflx' | 'prflx' | 'relay' | 'unknown';
+
+export interface FzlIceCandidateSummary {
+  type: FzlIceCandidateType;
+  protocol: 'udp' | 'tcp' | 'unknown';
+  isMdns: boolean;
+}
+
+export interface FzlIceErrorEntry {
+  url: string;
+  errorCode?: number;
+  errorText?: string;
+}
+
+export type FzlIceVerdict =
+  | 'p2p-internet-ready'
+  | 'relay-ready'
+  | 'lan-only-no-srflx'
+  | 'blocked-zero-candidates'
+  | 'unsupported';
+
 export interface FzlIceCheckResult {
   ok: boolean;
   candidatesCount: number;
   candidateTypes: string[];
   durationMs: number;
   error?: string;
+  hasHost?: boolean;
+  hasMdnsHost?: boolean;
+  hasSrflx?: boolean;
+  hasRelay?: boolean;
+  candidates?: FzlIceCandidateSummary[];
+  iceErrors?: FzlIceErrorEntry[];
+  verdict?: FzlIceVerdict;
+  recommendations?: string[];
 }
 
 export interface FzlWebRtcErrorInfo {
@@ -144,6 +199,197 @@ export function isScreenShareSupported(): boolean {
     Boolean(navigator.mediaDevices) &&
     typeof navigator.mediaDevices.getDisplayMedia === 'function'
   );
+}
+
+export function isDataChannelSupported(): boolean {
+  return (
+    isRtcPeerConnectionSupported() &&
+    typeof globalThis.RTCPeerConnection?.prototype?.createDataChannel === 'function'
+  );
+}
+
+export function parseIceCandidateLine(candidateStr: string): FzlIceCandidateSummary {
+  const line = String(candidateStr ?? '').trim();
+  const typeMatch = line.match(/\btyp\s+(host|srflx|prflx|relay)\b/i);
+  const type = (typeMatch?.[1]?.toLowerCase() ?? 'unknown') as FzlIceCandidateType;
+  const protoMatch = line.match(/^candidate:\S+\s+\d+\s+(udp|tcp)\b/i);
+  const protocol = (protoMatch?.[1]?.toLowerCase() ?? 'unknown') as 'udp' | 'tcp' | 'unknown';
+  const isMdns = /\.local\b/i.test(line);
+  return { type, protocol, isMdns };
+}
+
+/**
+ * Inspeciona o navegador atual, modo PWA, contexto seguro, permissões de mídia e anonimização de rótulos.
+ */
+export async function inspectWebRtcEnvironment(
+  deps: { win?: typeof globalThis; nav?: Navigator } = {},
+): Promise<FzlBrowserEnvironmentReport> {
+  const win = deps.win ?? (typeof globalThis !== 'undefined' ? globalThis : undefined);
+  const nav = deps.nav ?? (typeof navigator !== 'undefined' ? navigator : undefined);
+
+  let isBrave = false;
+  try {
+    const braveObj = (nav as unknown as { brave?: { isBrave?: () => Promise<boolean> } })?.brave;
+    isBrave = Boolean(await braveObj?.isBrave?.());
+  } catch {
+    isBrave = false;
+  }
+
+  const ua = String(nav?.userAgent ?? '');
+  let browserName: FzlBrowserName = 'Unknown';
+  if (isBrave) browserName = 'Brave';
+  else if (/Edg\//i.test(ua)) browserName = 'Edge';
+  else if (/Firefox\//i.test(ua)) browserName = 'Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browserName = 'Safari';
+  else if (/Chrome\//i.test(ua) || /Chromium\//i.test(ua)) browserName = 'Chromium/Chrome';
+
+  let isPwaStandalone = false;
+  try {
+    const mm = (win as unknown as { matchMedia?: (q: string) => { matches?: boolean } })?.matchMedia;
+    isPwaStandalone = Boolean(
+      mm?.('(display-mode: standalone)')?.matches ||
+        mm?.('(display-mode: window-controls-overlay)')?.matches ||
+        (nav as unknown as { standalone?: boolean })?.standalone === true,
+    );
+  } catch {
+    isPwaStandalone = false;
+  }
+
+  const loc = (win as unknown as { location?: Location })?.location;
+  const protocol = String(loc?.protocol ?? '');
+  const hostname = String(loc?.hostname ?? '');
+  const origin = String(loc?.origin ?? '');
+  const isSecureContext = Boolean(
+    win && 'isSecureContext' in win
+      ? (win as unknown as { isSecureContext?: boolean }).isSecureContext
+      : protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1',
+  );
+
+  const queryPerm = async (name: string): Promise<FzlPermissionState> => {
+    try {
+      const perms = (
+        nav as unknown as {
+          permissions?: { query?: (d: { name: PermissionName }) => Promise<PermissionStatus> };
+        }
+      )?.permissions;
+      if (!perms?.query) return 'unsupported';
+      const status = await perms.query({ name: name as PermissionName });
+      const state = status?.state;
+      if (state === 'granted' || state === 'prompt' || state === 'denied') return state;
+      return 'unsupported';
+    } catch {
+      return 'unsupported';
+    }
+  };
+
+  const [cameraPermission, microphonePermission] = await Promise.all([
+    queryPerm('camera'),
+    queryPerm('microphone'),
+  ]);
+
+  let deviceLabelsAnonymized = false;
+  try {
+    if (nav?.mediaDevices?.enumerateDevices) {
+      const devices = await nav.mediaDevices.enumerateDevices();
+      const inputs = devices.filter((d) => d.kind === 'audioinput' || d.kind === 'videoinput');
+      deviceLabelsAnonymized = inputs.length > 0 && inputs.every((d) => !d.label);
+    }
+  } catch {
+    deviceLabelsAnonymized = false;
+  }
+
+  const rtcSupported = Boolean(
+    win && typeof (win as unknown as { RTCPeerConnection?: unknown }).RTCPeerConnection === 'function',
+  );
+  const mediaSupported = Boolean(
+    nav?.mediaDevices && typeof nav.mediaDevices.getUserMedia === 'function',
+  );
+  const screenShareSupported = Boolean(
+    nav?.mediaDevices && typeof nav.mediaDevices.getDisplayMedia === 'function',
+  );
+  const dataChannelSupported = Boolean(
+    rtcSupported &&
+      typeof (
+        win as unknown as { RTCPeerConnection?: { prototype?: { createDataChannel?: unknown } } }
+      ).RTCPeerConnection?.prototype?.createDataChannel === 'function',
+  );
+
+  return {
+    browserName,
+    isBrave,
+    isPwaStandalone,
+    isSecureContext,
+    origin,
+    protocol,
+    rtcSupported,
+    mediaSupported,
+    screenShareSupported,
+    dataChannelSupported,
+    cameraPermission,
+    microphonePermission,
+    deviceLabelsAnonymized,
+  };
+}
+
+/**
+ * Gera recomendações práticas em português a partir do diagnóstico de navegador/PWA e resultado ICE.
+ */
+export function buildWebRtcRecommendations(
+  env: FzlBrowserEnvironmentReport,
+  ice: FzlIceCheckResult | null,
+): string[] {
+  const recs: string[] = [];
+
+  if (!env.isSecureContext) {
+    recs.push(
+      'Contexto inseguro detectado: abra o app via HTTPS ou http://localhost (IPs LAN em HTTP puro bloqueiam WebRTC e câmera/microfone).',
+    );
+  }
+
+  if (env.cameraPermission === 'denied' || env.microphonePermission === 'denied') {
+    recs.push(
+      'Permissão de câmera/microfone bloqueada no site: libere câmera e microfone nas permissões do navegador e recarregue.',
+    );
+  } else if (
+    env.deviceLabelsAnonymized ||
+    env.cameraPermission === 'prompt' ||
+    env.microphonePermission === 'prompt'
+  ) {
+    recs.push(
+      'Clique em "Iniciar Teste de Câmera e Microfone" e aceite as permissões: enquanto os rótulos estão ocultos ("Microfone 1"), Chromium/Brave podem mascarar ou omitir IPs locais via mDNS (.local).',
+    );
+  }
+
+  if (ice && !ice.ok) {
+    if (env.isBrave) {
+      const pwaHint = env.isPwaStandalone
+        ? 'Como você está no modo PWA Standalone (barra oculta), pressione Ctrl+T para abrir uma aba comum e '
+        : '';
+      recs.push(
+        `Navegador Brave com 0 candidatos ICE: ${pwaHint}acesse brave://settings/privacy e ajuste "Política de tratamento de IP WebRTC" (WebRTC IP handling policy) para "Default public and private interfaces" (verifique também o ícone do Brave Shields).`,
+      );
+    } else {
+      recs.push(
+        'Nenhum candidato ICE coletado: verifique se há extensão/política do navegador bloqueando UDP WebRTC ou se o firewall bloqueia STUN na porta UDP 19302.',
+      );
+    }
+  } else if (ice && ice.ok && !ice.hasSrflx && !ice.hasRelay) {
+    recs.push(
+      'Somente candidatos locais (host / .local mDNS) foram coletados sem resposta STUN (srflx). Chamadas na mesma rede Wi-Fi podem funcionar, mas redes diferentes (Wi-Fi ↔ 4G/5G) exigem UDP liberado até o STUN ou um servidor TURN (relay).',
+    );
+  } else if (ice && (ice.hasSrflx || ice.hasRelay)) {
+    recs.push(
+      'Tudo pronto para P2P entre aparelhos e redes distintas (STUN srflx / TURN relay operando normalmente).',
+    );
+  }
+
+  if (recs.length === 0) {
+    recs.push(
+      'Execute o diagnóstico completo para testar hardware local e coleta de candidatos STUN/ICE em tempo real.',
+    );
+  }
+
+  return recs;
 }
 
 export function generatePeerId(prefix = 'peer'): string {

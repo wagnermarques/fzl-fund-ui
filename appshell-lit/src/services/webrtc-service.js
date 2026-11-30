@@ -172,6 +172,69 @@ export function createWebRtcService({
       return service.isSupported() && typeof win.RTCPeerConnection?.prototype?.createDataChannel === 'function'
     },
 
+    async diagnoseBrowser() {
+      let isBrave = false
+      try {
+        isBrave = Boolean(await nav?.brave?.isBrave?.())
+      } catch {
+        isBrave = false
+      }
+      const ua = String(nav?.userAgent ?? '')
+      let browserName = 'Unknown'
+      if (isBrave) browserName = 'Brave'
+      else if (/Edg\//i.test(ua)) browserName = 'Edge'
+      else if (/Firefox\//i.test(ua)) browserName = 'Firefox'
+      else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browserName = 'Safari'
+      else if (/Chrome\//i.test(ua) || /Chromium\//i.test(ua)) browserName = 'Chromium/Chrome'
+
+      let isPwaStandalone = false
+      try {
+        isPwaStandalone = Boolean(
+          win?.matchMedia?.('(display-mode: standalone)')?.matches ||
+            win?.matchMedia?.('(display-mode: window-controls-overlay)')?.matches ||
+            nav?.standalone === true,
+        )
+      } catch {
+        isPwaStandalone = false
+      }
+
+      const loc = win?.location
+      const protocol = String(loc?.protocol ?? '')
+      const hostname = String(loc?.hostname ?? '')
+      const origin = String(loc?.origin ?? '')
+      const isSecureContext = Boolean(
+        win && 'isSecureContext' in win
+          ? win.isSecureContext
+          : protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1',
+      )
+
+      const queryPerm = async (name) => {
+        try {
+          if (!nav?.permissions?.query) return 'unsupported'
+          const status = await nav.permissions.query({ name })
+          return status?.state || 'unsupported'
+        } catch {
+          return 'unsupported'
+        }
+      }
+
+      const [cameraPermission, microphonePermission] = await Promise.all([
+        queryPerm('camera'),
+        queryPerm('microphone'),
+      ])
+
+      return {
+        isBrave,
+        browserName,
+        isPwaStandalone,
+        isSecureContext,
+        origin,
+        protocol,
+        cameraPermission,
+        microphonePermission,
+      }
+    },
+
     isConfigured() {
       return Boolean(config && config.enabled === true)
     },

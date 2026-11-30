@@ -159,4 +159,28 @@ describe('createWebRtcService (opt-in)', () => {
     expect(service.getPreferences().preferredSignalingMode).toBe('broadcast')
     expect(service.getEffectiveSignalingUrl()).toBe('wss://app.sig.test/ws')
   })
+
+  it('diagnostica navegador Brave, modo PWA standalone, HTTPS e permissões em diagnoseBrowser()', async () => {
+    const env = createFakeEnv()
+    env.win.isSecureContext = true
+    env.win.location = { origin: 'https://wagnermarques.github.io', protocol: 'https:', hostname: 'wagnermarques.github.io' }
+    env.win.matchMedia = vi.fn((q) => ({ matches: q === '(display-mode: standalone)' }))
+    env.nav.brave = { isBrave: vi.fn(async () => true) }
+    env.nav.permissions = {
+      query: vi.fn(async ({ name }) => ({ state: name === 'camera' ? 'granted' : 'prompt' })),
+    }
+
+    const service = createWebRtcService(env)
+    const report = await service.diagnoseBrowser()
+    expect(report).toMatchObject({
+      isBrave: true,
+      browserName: 'Brave',
+      isPwaStandalone: true,
+      isSecureContext: true,
+      origin: 'https://wagnermarques.github.io',
+      protocol: 'https:',
+      cameraPermission: 'granted',
+      microphonePermission: 'prompt',
+    })
+  })
 })

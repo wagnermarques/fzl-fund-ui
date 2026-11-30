@@ -6,8 +6,10 @@ import {
   FzlWebRtcController,
   ManualInviteSignalingAdapter,
   WebSocketSignalingAdapter,
+  buildWebRtcRecommendations,
   decodeManualSignalToken,
   encodeManualSignalToken,
+  inspectWebRtcEnvironment,
 } from '@fzl/webcomponents-lit/controllers'
 import '@fzl/webcomponents-lit/webrtc-device-check'
 import '@fzl/webcomponents-lit/webrtc-call'
@@ -369,5 +371,94 @@ describe('WebRTC Signaling, Controller & Components (@fzl/webcomponents-lit)', (
     expect(check.shadowRoot.textContent).toContain('Iniciar Teste de Câmera e Microfone')
     expect(call.shadowRoot.textContent).toContain('Entrar na Sala')
     expect(data.shadowRoot.textContent).toContain('Conectar Canal P2P')
+  })
+
+  it('runIceCheck() chama createOffer() e setLocalDescription() antes de aguardar candidatos ICE e coleta host mDNS + srflx', async () => {
+    const check = document.createElement('fzl-webrtc-device-check')
+    const sequence = []
+    check.createPeerConnection = () => {
+      const pc = {
+        iceGatheringState: 'new',
+        localDescription: null,
+        onicecandidate: null,
+        onicecandidateerror: null,
+        onicegatheringstatechange: null,
+        createDataChannel: vi.fn(),
+        close: vi.fn(),
+        createOffer: vi.fn(async () => {
+          sequence.push('createOffer')
+          return { type: 'offer', sdp: 'v=0\r\n' }
+        }),
+        setLocalDescription: vi.fn(async (desc) => {
+          sequence.push('setLocalDescription')
+          pc.localDescription = desc
+          queueMicrotask(() => {
+            pc.onicecandidate?.({
+              candidate: {
+                candidate: 'candidate:1 1 udp 2122260223 abcdef.local 54321 typ host',
+                type: 'host',
+              },
+            })
+            pc.onicecandidate?.({
+              candidate: {
+                candidate: 'candidate:2 1 udp 1686052607 203.0.113.5 54321 typ srflx raddr 0.0.0.0 rport 0',
+                type: 'srflx',
+              },
+            })
+            pc.iceGatheringState = 'complete'
+            pc.onicecandidate?.({ candidate: null })
+          })
+        }),
+      }
+      return pc
+    }
+    mounted.push(check)
+    document.body.appendChild(check)
+    await check.updateComplete
+
+    const res = await check.runIceCheck()
+    expect(sequence).toEqual(['createOffer', 'setLocalDescription'])
+    expect(res.ok).toBe(true)
+    expect(res.candidatesCount).toBe(2)
+    expect(res.hasHost).toBe(true)
+    expect(res.hasMdnsHost).toBe(true)
+    expect(res.hasSrflx).toBe(true)
+    expect(res.verdict).toBe('p2p-internet-ready')
+  })
+
+  it('inspectWebRtcEnvironment() e buildWebRtcRecommendations() identificam Brave PWA, rótulos anonimizados e orientam ajuste', async () => {
+    const env = await inspectWebRtcEnvironment({
+      win: {
+        isSecureContext: true,
+        location: { origin: 'https://wagnermarques.github.io', protocol: 'https:', hostname: 'wagnermarques.github.io' },
+        matchMedia: (q) => ({ matches: q === '(display-mode: standalone)' }),
+        RTCPeerConnection: function FakePc() {},
+      },
+      nav: {
+        userAgent: 'Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36',
+        brave: { isBrave: async () => true },
+        permissions: { query: async () => ({ state: 'prompt' }) },
+        mediaDevices: {
+          getUserMedia: async () => ({}),
+          getDisplayMedia: async () => ({}),
+          enumerateDevices: async () => [{ kind: 'audioinput', deviceId: '1', label: '' }],
+        },
+      },
+    })
+
+    expect(env.isBrave).toBe(true)
+    expect(env.browserName).toBe('Brave')
+    expect(env.isPwaStandalone).toBe(true)
+    expect(env.deviceLabelsAnonymized).toBe(true)
+
+    const recs = buildWebRtcRecommendations(env, {
+      ok: false,
+      candidatesCount: 0,
+      candidateTypes: [],
+      durationMs: 2500,
+    })
+    expect(recs.some((r) => r.includes('brave://settings/privacy'))).toBe(true)
+    expect(recs.some((r) => r.includes('Ctrl+T'))).toBe(true)
+    expect(recs.some((r) => r.includes('Iniciar Teste de Câmera e Microfone'))).toBe(true)
   })
 })

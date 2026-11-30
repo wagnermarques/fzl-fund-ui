@@ -14,6 +14,7 @@ export class ConfigWebRtcView extends LitElement {
     _prefs: { state: true },
     _cfg: { state: true },
     _status: { state: true },
+    _diag: { state: true },
   }
 
   static styles = css`
@@ -107,6 +108,16 @@ export class ConfigWebRtcView extends LitElement {
       color: var(--md-sys-color-on-primary-container, #004d40);
       font-size: 0.875rem;
     }
+    .brave-callout {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #7c2d12;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
   `
 
   constructor() {
@@ -114,6 +125,7 @@ export class ConfigWebRtcView extends LitElement {
     this._prefs = webrtcService.getPreferences()
     this._cfg = webrtcService.getConfig()
     this._status = ''
+    this._diag = null
   }
 
   connectedCallback() {
@@ -131,6 +143,11 @@ export class ConfigWebRtcView extends LitElement {
   _refresh() {
     this._prefs = webrtcService.getPreferences()
     this._cfg = webrtcService.getConfig()
+    Promise.resolve(webrtcService.diagnoseBrowser())
+      .then((diag) => {
+        this._diag = diag
+      })
+      .catch(() => {})
   }
 
   _savePrefs(e) {
@@ -209,7 +226,36 @@ export class ConfigWebRtcView extends LitElement {
 
           <dt>Tela ativa durante chamada:</dt>
           <dd>${cfg?.keepAwakeDuringCall !== false ? 'Ativada automaticamente via Screen Wake Lock' : 'Desativada'}</dd>
+
+          ${this._diag
+            ? html`
+                <dt>Navegador detectado:</dt>
+                <dd>${this._diag.browserName}</dd>
+
+                <dt>Modo de execução:</dt>
+                <dd>${this._diag.isPwaStandalone ? 'PWA Instalado (Standalone)' : 'Aba do navegador'}</dd>
+
+                <dt>Contexto seguro (HTTPS):</dt>
+                <dd class=${this._diag.isSecureContext ? 'ok' : 'warn'}>
+                  ${this._diag.isSecureContext
+                    ? `Seguro (${this._diag.origin || this._diag.protocol || 'https:'})`
+                    : `Inseguro (${this._diag.origin || 'HTTP'}) — requer HTTPS ou localhost`}
+                </dd>
+              `
+            : ''}
         </dl>
+        ${this._diag?.isBrave && this._diag?.isPwaStandalone
+          ? html`
+              <div class="brave-callout" role="note">
+                <strong>Brave em modo aplicativo (PWA Standalone):</strong> a barra de endereços fica oculta nesta
+                janela. Caso o teste ICE retorne 0 candidatos ou somente <code>host</code>, pressione
+                <code>Ctrl + T</code> para abrir uma aba normal, acesse <code>brave://settings/privacy</code> e
+                ajuste <strong>Política de tratamento de IP WebRTC</strong> para
+                <strong>Default public and private interfaces</strong>. Antes, libere câmera e microfone clicando em
+                <em>Iniciar Teste de Câmera e Microfone</em>.
+              </div>
+            `
+          : ''}
       </section>
 
       <section class="card" aria-labelledby="webrtc-prefs-heading">

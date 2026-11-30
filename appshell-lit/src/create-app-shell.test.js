@@ -25,6 +25,7 @@ describe('validateConfig', () => {
         text: '',
         url: '',
       },
+      i18n: null,
       organization: null,
       socialAuth: {
         enabled: true,
@@ -466,6 +467,29 @@ describe('validateConfig — webrtc (opt-in)', () => {
       keepAwakeDuringCall: true,
       features: { audio: true, video: true, screenShare: false, dataChannel: true },
     })
+  })
+})
+
+describe('validateConfig — i18n e drawer labelKey', () => {
+  it('aceita seção do drawer com labelKey ou função label sem exigir label estático', () => {
+    const drawer = {
+      sections: [
+        { id: 'docs', labelKey: 'nav.docs', items: [{ labelKey: 'nav.intro', href: '#/docs' }] },
+        { id: 'dyn', label: () => 'Dinâmico', items: [] },
+      ],
+    }
+    expect(validateConfig({ ...base, drawer }).drawer.sections).toEqual(drawer.sections)
+  })
+
+  it('valida i18n com catalogs e supportedLocales opcionais', () => {
+    const i18n = {
+      defaultLocale: 'en-US',
+      catalogs: { 'en-US': { app: { greeting: 'Hi' } } },
+    }
+    expect(validateConfig({ ...base, i18n }).i18n).toEqual(i18n)
+    expect(() => validateConfig({ ...base, i18n: 'pt-BR' })).toThrow(/createAppShell: "i18n"/)
+    expect(() => validateConfig({ ...base, i18n: { catalogs: [] } })).toThrow(/i18n\.catalogs/)
+    expect(() => validateConfig({ ...base, i18n: { supportedLocales: 'pt-BR' } })).toThrow(/i18n\.supportedLocales/)
   })
 })
 

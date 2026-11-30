@@ -68,27 +68,76 @@ export function detectBrowserLocale(supportedCodes = ['pt-BR', 'en-US', 'es-ES']
   return null
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function deepMerge(target, source) {
+  const result = isPlainObject(target) ? { ...target } : {}
+  if (!isPlainObject(source)) return result
+
+  for (const [key, value] of Object.entries(source)) {
+    if (isPlainObject(value) && isPlainObject(result[key])) {
+      result[key] = deepMerge(result[key], value)
+    } else if (isPlainObject(value)) {
+      result[key] = deepMerge({}, value)
+    } else {
+      result[key] = value
+    }
+  }
+  return result
+}
+
+function resolvePlural(pluralObj, locale, params) {
+  const count = params?.count
+  if (typeof count !== 'number' || Number.isNaN(count)) {
+    return typeof pluralObj.other === 'string'
+      ? pluralObj.other
+      : Object.values(pluralObj).find((v) => typeof v === 'string')
+  }
+
+  if (count === 0 && typeof pluralObj.zero === 'string') {
+    return pluralObj.zero
+  }
+
+  let category = 'other'
+  try {
+    category = new Intl.PluralRules(locale).select(count)
+  } catch {
+    category = count === 1 ? 'one' : 'other'
+  }
+
+  return (
+    (typeof pluralObj[category] === 'string' && pluralObj[category]) ||
+    (typeof pluralObj.other === 'string' && pluralObj.other) ||
+    (typeof pluralObj.one === 'string' && pluralObj.one) ||
+    Object.values(pluralObj).find((v) => typeof v === 'string')
+  )
+}
+
 /**
  * Cria uma instância isolada do i18nService.
  */
 export function createI18nService(options = {}) {
   const {
-    defaultLocale = DEFAULT_LOCALE,
-    fallbackLocale = FALLBACK_LOCALE,
-    supportedLocales = DEFAULT_SUPPORTED_LOCALES,
     autoDetect = true,
     storage = defaultStorage(),
     key: keyFn = () => storageKey('i18n:locale'),
-    catalogs = { ...DEFAULT_CATALOGS },
+    catalogs = DEFAULT_CATALOGS,
   } = options
 
-  const supportedList = supportedLocales.map((item) =>
-    typeof item === 'string' ? { code: item, label: item, dir: 'ltr' } : item,
+  let defaultLocale = options.defaultLocale ?? DEFAULT_LOCALE
+  let fallbackLocale = options.fallbackLocale ?? FALLBACK_LOCALE
+  let supportedList = (options.supportedLocales ?? DEFAULT_SUPPORTED_LOCALES).map((item) =>
+    typeof item === 'string' ? { code: item, label: item, dir: 'ltr' } : { ...item },
   )
-  const supportedCodes = supportedList.map((item) => item.code)
+  let supportedCodes = supportedList.map((item) => item.code)
 
   const listeners = new Set()
-  const loadedCatalogs = { ...catalogs }
+  const loadedCatalogs = {}
+  for (const [code, dict] of Object.entries(catalogs || {})) {
+    loadedCatalogs[code] = deepMerge({}, dict)
+  }
 
   // Resolução inicial
   function readSavedLocale() {
@@ -116,13 +165,30 @@ export function createI18nService(options = {}) {
       globalThis.document.documentElement.lang = locale
       globalThis.document.documentElement.dir = dir
     }
-    if (typeof globalThis.window !== 'undefined' && typeof globalThis.CustomEvent === 'function') {
+    if (
+      typeof globalThis.window !== 'undefined' &&
+      typeof globalThis.window.dispatchEvent === 'function' &&
+      typeof globalThis.CustomEvent === 'function'
+    ) {
       globalThis.window.dispatchEvent(
         new CustomEvent('fzl:locale-change', {
           detail: { locale, dir },
         }),
       )
     }
+  }
+
+  function notifyListeners() {
+    const meta = supportedList.find((l) => l.code === currentLocale)
+    const dir = meta?.dir || 'ltr'
+    const payload = { locale: currentLocale, dir }
+    listeners.forEach((fn) => {
+      try {
+        fn(payload)
+      } catch (err) {
+        console.error('[appshell] erro em listener de i18n:', err)
+      }
+    })
   }
 
   // Aplicação inicial no DOM se disponível
@@ -158,15 +224,7 @@ export function createI18nService(options = {}) {
       }
 
       updateDom(code, dir)
-
-      const payload = { locale: code, dir }
-      listeners.forEach((fn) => {
-        try {
-          fn(payload)
-        } catch (err) {
-          console.error('[appshell] erro em listener de i18n:', err)
-        }
-      })
+      notifyListeners()
     },
 
     subscribe(callback) {
@@ -174,25 +232,73 @@ export function createI18nService(options = {}) {
       return () => listeners.delete(callback)
     },
 
-    registerCatalog(code, dict) {
-      if (!loadedCatalogs[code]) {
-        loadedCatalogs[code] = {}
+    registerCatalog(code, dict, { notify = true } = {}) {
+      if (!isPlainObject(dict)) return
+      loadedCatalogs[code] = deepMerge(loadedCatalogs[code] || {}, dict)
+      if (notify) {
+        notifyListeners()
       }
-      loadedCatalogs[code] = { ...loadedCatalogs[code], ...dict }
+    },
+
+    registerCatalogs(catalogsMap) {
+      if (!isPlainObject(catalogsMap)) return
+      for (const [code, dict] of Object.entries(catalogsMap)) {
+        if (isPlainObject(dict)) {
+          loadedCatalogs[code] = deepMerge(loadedCatalogs[code] || {}, dict)
+        }
+      }
+      notifyListeners()
+    },
+
+    use(config = {}) {
+      if (!config || typeof config !== 'object') return
+
+      if (Array.isArray(config.supportedLocales) && config.supportedLocales.length > 0) {
+        supportedList = config.supportedLocales.map((item) =>
+          typeof item === 'string' ? { code: item, label: item, dir: 'ltr' } : { ...item },
+        )
+        supportedCodes = supportedList.map((item) => item.code)
+      }
+
+      if (typeof config.fallbackLocale === 'string' && config.fallbackLocale.trim()) {
+        fallbackLocale = config.fallbackLocale.trim()
+      }
+
+      if (typeof config.defaultLocale === 'string' && supportedCodes.includes(config.defaultLocale)) {
+        defaultLocale = config.defaultLocale
+        if (!readSavedLocale() && !detectBrowserLocale(supportedCodes)) {
+          currentLocale = defaultLocale
+        }
+      }
+
+      if (isPlainObject(config.catalogs)) {
+        for (const [code, dict] of Object.entries(config.catalogs)) {
+          if (isPlainObject(dict)) {
+            loadedCatalogs[code] = deepMerge(loadedCatalogs[code] || {}, dict)
+          }
+        }
+      }
+
+      updateDom(currentLocale, this.getDirection())
+      notifyListeners()
     },
 
     t(key, params) {
       const activeDict = loadedCatalogs[currentLocale]
       let value = getNestedValue(activeDict, key)
 
-      // Fallback
+      // Fallback para idioma padrão caso a chave não exista no locale ativo
       if (value === undefined && currentLocale !== fallbackLocale) {
         const fallbackDict = loadedCatalogs[fallbackLocale]
         value = getNestedValue(fallbackDict, key)
       }
 
+      if (isPlainObject(value)) {
+        value = resolvePlural(value, currentLocale, params)
+      }
+
       // Se não encontrou em nenhum lugar, devolve a própria chave
-      if (value === undefined) {
+      if (typeof value !== 'string') {
         return key
       }
 
@@ -222,4 +328,12 @@ export function createI18nService(options = {}) {
   }
 }
 
-export const i18nService = createI18nService()
+function isTestRuntime() {
+  return Boolean(
+    globalThis.__vitest_worker__ || (typeof process !== 'undefined' && process.env?.VITEST),
+  )
+}
+
+export const i18nService = createI18nService({ autoDetect: !isTestRuntime() })
+
+export const t = (key, params) => i18nService.t(key, params)

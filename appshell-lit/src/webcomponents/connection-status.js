@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { announce } from '../a11y/index.js'
 import { networkService } from '../services/network-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Bolinha + rótulo com o estado de rede: online/offline e, quando o
  *  navegador informa, o tipo de conexão (wifi, cellular, 4g...) — ambos
@@ -32,6 +33,7 @@ export class ConnectionStatus extends LitElement {
     super()
     this._online = networkService.isOnline()
     this._kind = networkService.kind()
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -41,8 +43,14 @@ export class ConnectionStatus extends LitElement {
     this._unsubscribe = networkService.subscribe(({ online, kind, change }) => {
       this._online = online
       this._kind = kind
-      if (change === 'online') announce('Conexão restabelecida')
-      if (change === 'offline') announce('Sem conexão. O app continua funcionando com o que já está em cache.')
+      if (change === 'online') {
+        announce(
+          kind
+            ? this._i18n.t('connection.onlineWithKindAnnounce', { kind })
+            : this._i18n.t('connection.onlineAnnounce'),
+        )
+      }
+      if (change === 'offline') announce(this._i18n.t('connection.offlineAnnounce'))
     })
   }
 
@@ -52,10 +60,16 @@ export class ConnectionStatus extends LitElement {
   }
 
   render() {
-    const label = this._online ? (this._kind ? this._kind.toUpperCase() : 'Online') : 'Offline'
+    const label = this._online
+      ? this._kind
+        ? this._kind.toUpperCase()
+        : this._i18n.t('connection.online')
+      : this._i18n.t('connection.offline')
     const title = this._online
-      ? `Conectado${this._kind ? ` · ${this._kind}` : ''}`
-      : 'Sem conexão — o app continua funcionando com o que já está em cache'
+      ? this._kind
+        ? this._i18n.t('connection.connectedWithKind', { kind: this._kind })
+        : this._i18n.t('connection.connected')
+      : this._i18n.t('connection.offlineTitle')
     return html`
       <span class=${this._online ? '' : 'offline'} title=${title}>
         <md-icon>${this._online ? 'wifi' : 'wifi_off'}</md-icon>

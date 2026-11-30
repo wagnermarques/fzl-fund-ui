@@ -104,7 +104,18 @@ O AppShell inclui uma área dedicada no menu lateral de navegação com **6 view
 
 ---
 
+### 🌐 Internacionalização (i18n) Reativa de Ponta a Ponta
+
+Todo o AppShell (`app-shell`, drawer, breadcrumbs, título do documento, relógio, notificações, autenticação, perfil e todas as telas em **Config**) e seus Web Components reagem imediatamente à troca de idioma em **Config ➔ Idioma** (`#/config/idioma`) ou pelo seletor rápido `PT | EN | ES` no cabeçalho (`pt-BR`, `en-US`, `es-ES`):
+* **Camada AppShell (`I18nController` + `i18nService`):** subscrição reativa em Lit (`new I18nController(this)`), suporte a `Intl.PluralRules` / `Intl.DateTimeFormat` / `Intl.NumberFormat`, e extensão via `createAppShell({ i18n: { catalogs } })` com `labelKey` em seções e rotas.
+* **Camada Web Components (`FzlLocaleController` + `@fzl/core`):** elementos independentes como `<fzl-lit-crumb>` observam atributos `[lang]`/`[dir]` (inclusive atravessando Shadow DOM) e o evento `fzl:locale-change`.
+* **Linter de paridade:** execute `npm run i18n:check` na raiz do monorepo para validar 100% de paridade de chaves e marcadores `{variavel}` entre `pt-BR`, `en-US` e `es-ES`.
+
+---
+
 ## 📚 Documentação Complementar
+
+* [ADR 004: Arquitetura de Internacionalização (i18n) e Localização (l10n)](../docs/architecture/004-internationalization-and-localization.md)
 
 * [ADR 009: Testabilidade de Acessibilidade com ARC Toolkit, WCAG 2.2 e LBI](../docs/architecture/009-accessibility-testability-and-arc-toolkit.md)
 * [ADR 008: Arquitetura de Acessibilidade (WCAG 2.2 / LBI) e Leitor TTS](../docs/architecture/008-accessibility-architecture-and-widgets.md)

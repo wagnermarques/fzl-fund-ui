@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { navigateHome } from '../router.js'
+import { I18nController } from '../services/i18n-controller.js'
 import './user-status.js'
 
 /** Cabeçalho fixo do appshell: botão do menu, título e, à direita, o
@@ -79,12 +80,13 @@ export class AppHeader extends LitElement {
     this.heading = 'Fund Appshell'
     this.logo = ''
     this.tagline = ''
+    this._i18n = new I18nController(this)
   }
 
   render() {
     return html`
       <md-icon-button
-        aria-label="Menu"
+        aria-label=${this._i18n.t('shell.menuAriaLabel')}
         @click=${() => this.dispatchEvent(new CustomEvent('menu-toggle', { bubbles: true, composed: true }))}
       >
         <md-icon>menu</md-icon>

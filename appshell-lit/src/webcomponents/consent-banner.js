@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { consentService } from '../services/consent-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /**
  * Componente: Consent Banner (`<consent-banner>`).
@@ -60,20 +61,23 @@ export class ConsentBanner extends LitElement {
     }
   `
 
+  constructor() {
+    super()
+    this._i18n = new I18nController(this)
+  }
+
   render() {
     return html`
-      <div class="content" role="region" aria-label="Consentimento de cookies">
+      <div class="content" role="region" aria-label=${this._i18n.t('privacy.bannerAriaLabel')}>
         <p>
-          Usamos o Google Analytics para entender como o app é usado — quais telas são abertas,
-          sem nenhum dado seu de conta. Isso grava cookies no seu navegador. Você pode mudar de
-          ideia a qualquer momento em Config › Privacidade.
+          ${this._i18n.t('privacy.bannerDescription')}
           ${this.privacyUrl
-            ? html`<a href=${this.privacyUrl} target="_blank" rel="noopener">Saiba mais</a>`
+            ? html` <a href=${this.privacyUrl} target="_blank" rel="noopener">${this._i18n.t('privacy.learnMore')}</a>`
             : ''}
         </p>
         <div class="actions">
-          <md-outlined-button @click=${() => consentService.set('denied')}>Recusar</md-outlined-button>
-          <md-outlined-button @click=${() => consentService.set('granted')}>Aceitar</md-outlined-button>
+          <md-outlined-button @click=${() => consentService.set('denied')}>${this._i18n.t('privacy.bannerReject')}</md-outlined-button>
+          <md-outlined-button @click=${() => consentService.set('granted')}>${this._i18n.t('privacy.bannerAccept')}</md-outlined-button>
         </div>
       </div>
     `

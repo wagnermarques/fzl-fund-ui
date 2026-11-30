@@ -1,7 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { notificationService } from '../services/notification-service.js'
-
-const DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Sino de notificações do usuário logado: badge com a quantidade não lida
  *  e um menu com a lista (clicar numa notificação marca como lida). */
@@ -59,6 +58,7 @@ export class UserNotifications extends LitElement {
   constructor() {
     super()
     this._items = []
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -78,7 +78,9 @@ export class UserNotifications extends LitElement {
 
   render() {
     const unread = this._items.filter((n) => !n.read).length
-    const label = unread ? `Notificações (${unread} não lidas)` : 'Notificações'
+    const label = unread
+      ? `${this._i18n.t('notifications.title')} (${this._i18n.t('notifications.unreadPlural', { count: unread })})`
+      : this._i18n.t('notifications.title')
     return html`
       <md-icon-button id="anchor" aria-label=${label} title=${label} @click=${this._toggleMenu}>
         <md-icon>${unread ? 'notifications_active' : 'notifications'}</md-icon>
@@ -89,9 +91,9 @@ export class UserNotifications extends LitElement {
            nem fica atrás do drawer/main (ver comentário em app-shell.js). -->
       <md-menu anchor="anchor" positioning="popover" menu-corner="start-end" anchor-corner="end-end">
         <div class="menu-header">
-          <span>Notificações</span>
+          <span>${this._i18n.t('notifications.title')}</span>
           ${unread
-            ? html`<md-text-button @click=${() => notificationService.markAllRead()}>Marcar todas como lidas</md-text-button>`
+            ? html`<md-text-button @click=${() => notificationService.markAllRead()}>${this._i18n.t('notifications.markAllAsRead')}</md-text-button>`
             : ''}
         </div>
         <md-divider></md-divider>
@@ -102,11 +104,13 @@ export class UserNotifications extends LitElement {
                   <md-icon slot="start">${n.read ? 'drafts' : 'mail'}</md-icon>
                   <div slot="headline">${n.title}</div>
                   ${n.body ? html`<div slot="supporting-text">${n.body}</div>` : ''}
-                  <div slot="trailing-supporting-text">${DATE_FORMAT.format(new Date(n.createdAt))}</div>
+                  <div slot="trailing-supporting-text">
+                    ${this._i18n.formatDate(new Date(n.createdAt), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  </div>
                 </md-menu-item>
               `,
             )
-          : html`<div class="empty">Nenhuma notificação.</div>`}
+          : html`<div class="empty">${this._i18n.t('notifications.emptyShort')}</div>`}
       </md-menu>
     `
   }

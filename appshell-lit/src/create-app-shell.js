@@ -156,8 +156,9 @@ function validateDrawer(drawer) {
       throw new Error(`createAppShell: id de seção duplicado "${section.id}"`)
     }
     seen.add(section.id)
-    if (!section.label) {
-      throw new Error(`createAppShell: seção "${section.id}" precisa de "label"`)
+    const hasLabel = typeof section.label === 'function' || Boolean(section.label) || Boolean(section.labelKey)
+    if (!hasLabel) {
+      throw new Error(`createAppShell: seção "${section.id}" precisa de "label" ou "labelKey"`)
     }
     const hasItems = section.items !== undefined
     const hasRender = section.render !== undefined
@@ -187,6 +188,20 @@ function validateDrawer(drawer) {
   }
 
   return { ...drawer, sections, shellSections }
+}
+
+function validateI18n(i18n) {
+  if (i18n === undefined || i18n === null) return null
+  if (typeof i18n !== 'object' || Array.isArray(i18n)) {
+    throw new Error('createAppShell: "i18n" deve ser um objeto { defaultLocale, fallbackLocale, supportedLocales, catalogs }')
+  }
+  if (i18n.catalogs !== undefined && (i18n.catalogs === null || typeof i18n.catalogs !== 'object' || Array.isArray(i18n.catalogs))) {
+    throw new Error('createAppShell: i18n.catalogs deve ser um objeto { [locale]: dicionario }')
+  }
+  if (i18n.supportedLocales !== undefined && !Array.isArray(i18n.supportedLocales)) {
+    throw new Error('createAppShell: i18n.supportedLocales deve ser um array')
+  }
+  return { ...i18n }
 }
 
 /** `on` é { 'nome:do-evento': listener }, com nomes de SHELL_EVENTS. */
@@ -225,6 +240,7 @@ export function validateConfig(config) {
     auth = null,
     push = null,
     share = undefined,
+    i18n = null,
     organization = null,
     socialAuth = undefined,
     wakeLock = undefined,
@@ -269,6 +285,7 @@ export function validateConfig(config) {
     auth,
     push: validatePushConfig(push),
     share: validateShareConfig(share),
+    i18n: validateI18n(i18n),
     organization: validateOrganization(organization, 'createAppShell'),
     socialAuth: validateSocialAuth(socialAuth, 'createAppShell'),
     wakeLock: validateWakeLock(wakeLock, 'createAppShell'),
@@ -355,6 +372,7 @@ export function createAppShell(config) {
     auth,
     push,
     share,
+    i18n,
     organization,
     socialAuth,
     wakeLock,
@@ -368,7 +386,10 @@ export function createAppShell(config) {
     throw new Error(`createAppShell: elemento não encontrado para mount "${mount}"`)
   }
 
-  // Configura a identidade institucional (ou mantém desabilitada se null/false)
+  // Configura o idioma/catálogos do app e a identidade institucional antes de montar
+  if (i18n) {
+    i18nService.use(i18n)
+  }
   organizationService.use(organization)
   authService.configureSocialAuth(socialAuth)
 

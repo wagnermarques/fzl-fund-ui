@@ -22,6 +22,7 @@
     "dev:angular": "npm run dev --workspace=@fzl/webcomponents-angular",
     "analyze": "npm run analyze --workspaces --if-present",
     "docs:sync": "npm run analyze && node scripts/sync-docs.mjs",
+    "i18n:check": "node scripts/check-i18n.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev:appshell": "npm run dev --workspace=fzl-fund-appshell--lit",
     "build:appshell": "npm run build:tokens && npm run build:es6 && npm run build:lit && npm run build:angular && npm run build --workspace=fzl-fund-appshell--lit",

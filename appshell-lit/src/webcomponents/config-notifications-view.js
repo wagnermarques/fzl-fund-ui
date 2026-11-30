@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { announce } from '../a11y/index.js'
 import { pushService } from '../services/push-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Config > Notificações — onde o usuário liga ou desliga o Web Push neste
  *  navegador. É o único lugar em que o shell pede a permissão do sistema:
@@ -54,6 +55,7 @@ export class ConfigNotificationsView extends LitElement {
     this._permission = pushService.permission()
     this._busy = false
     this._error = ''
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -82,9 +84,9 @@ export class ConfigNotificationsView extends LitElement {
     try {
       if (turnOn) await pushService.enable()
       else await pushService.disable()
-      announce(turnOn ? 'Notificações ativadas' : 'Notificações desativadas')
+      announce(turnOn ? this._i18n.t('notifications.announceEnabled') : this._i18n.t('notifications.announceDisabled'))
     } catch (error) {
-      this._error = error.message || 'Não foi possível mudar as notificações. Tente de novo.'
+      this._error = error.message || this._i18n.t('notifications.toggleError')
     } finally {
       this._busy = false
       await this._refresh()
@@ -95,23 +97,21 @@ export class ConfigNotificationsView extends LitElement {
 
   _statusText() {
     if (!pushService.isSupported()) {
-      return 'Este navegador não recebe notificações deste app. No iPhone e no iPad, instale o app na tela inicial (Compartilhar › Adicionar à Tela de Início) e abra-o por lá.'
+      return this._i18n.t('notifications.statusUnsupported')
     }
     if (this._permission === 'denied') {
-      return 'As notificações deste site estão bloqueadas no navegador. Para ativá-las, libere-as nas permissões do site (o ícone ao lado do endereço) e volte aqui.'
+      return this._i18n.t('notifications.statusDenied')
     }
-    if (this._active === null) return 'Verificando…'
-    return this._active
-      ? 'Você recebe avisos do app mesmo com ele fechado. Desligue quando quiser.'
-      : 'Ligue para receber avisos do app mesmo com ele fechado. O navegador vai pedir sua permissão.'
+    if (this._active === null) return this._i18n.t('notifications.statusChecking')
+    return this._active ? this._i18n.t('notifications.statusActive') : this._i18n.t('notifications.statusInactive')
   }
 
   render() {
     const disabled = this._busy || this._active === null || !pushService.isSupported() || this._permission === 'denied'
     return html`
-      <h1>Notificações</h1>
+      <h1>${this._i18n.t('notifications.title')}</h1>
       <label>
-        Receber notificações neste aparelho
+        ${this._i18n.t('notifications.configSwitchLabel')}
         <md-switch ?selected=${Boolean(this._active)} ?disabled=${disabled} @change=${this._toggle}></md-switch>
       </label>
       <p class="hint">${this._statusText()}</p>

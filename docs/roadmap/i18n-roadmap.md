@@ -112,62 +112,50 @@ flowchart TD
 ### Phase 3: Web Components Localization Contract
 > **Goal:** Equip all web components with transparent, framework-agnostic localization support.
 
-- [ ] **Task 3.1 — Shared Locale Utility (`@fzl/design-tokens` or component utility):**
-  - Resolve active element locale: `element.getAttribute('lang') || element.closest('[lang]')?.lang || document.documentElement.lang || 'pt-BR'`.
-  - Resolve active text direction (`dir` attribute or computed direction).
-- [ ] **Task 3.2 — Lit Components (`webcomponents-lit`):**
-  - Implement `LocaleController` (Lit Reactive Controller) that auto-re-renders on `fzl:locale-change` or `[lang]` mutation.
-  - Refactor `<fzl-crumb>`:
-    - Localize default `aria-label` ("Navegação estrutural" / "Breadcrumb navigation" / "Navegación de migas").
-    - Localize default collapse indicator or labels.
-  - Refactor `<fzl-clock>`:
-    - Use `Intl.DateTimeFormat(locale, ...)` for localized date and time formats.
+- [x] **Task 3.1 — Shared Locale Utility (`@fzl/core`):**
+  - Implemented `resolveElementLocale`, `resolveElementDirection`, `lookupLocalizedString`, and `FzlLocaleDictionary` in `packages/core/src/locale.ts`.
+  - Crosses Shadow DOM host boundaries via `getRootNode().host` and infers `rtl` automatically for RTL locales.
+- [x] **Task 3.2 — Lit Components (`@fzl/webcomponents-lit`):**
+  - Implemented `FzlLocaleController` (Lit ReactiveController + headless `FzlBaseController`) reacting to `fzl:locale-change` and `[lang]`/`[dir]` `MutationObserver`.
+  - Refactored `<fzl-lit-crumb>` to auto-localize `back-label` (`Voltar`/`Back`/`Volver`), `aria-label`, and `dir` (flipping the back arrow in RTL).
+  - Updated AppShell `<app-clock>` with `I18nController` and reactive `Intl.DateTimeFormat(locale, ...)`.
 - [ ] **Task 3.3 — Vanilla ES6 Components (`webcomponents-es6`):**
-  - Add `lang` to `observedAttributes`.
-  - Implement attribute change listener + `window.addEventListener('fzl:locale-change')`.
-  - Update `<fzl-es6-crumb>` and `<fzl-es6-button>`.
+  - Add `lang` to `observedAttributes` and consume `@fzl/core` helpers in `@fzl/webcomponents-es6`.
 - [ ] **Task 3.4 — Angular Elements (`webcomponents-angular`):**
-  - Add `@Input() lang?: string` property.
-  - Bind to Angular locale / signals or native `Intl`.
-  - Update `<fzl-ng-crumb>` and `<fzl-ng-button>`.
-- [ ] **Task 3.5 — Component Documentation & Tests:**
-  - Write unit tests verifying that changing `lang` updates `aria-label` and formatting across all engines.
+  - Add `@Input() lang?: string` property and bind to `@fzl/core` helpers in `@fzl/webcomponents-angular`.
+- [x] **Task 3.5 — Component & Core Documentation & Tests:**
+  - Added unit tests in `packages/core/src/locale.test.ts` and `appshell-lit/src/webcomponents/i18n-app.test.js`.
 
 ---
 
 ### Phase 4: Appshell UI Translation & Settings View
 > **Goal:** Translate all native appshell views and provide a user-facing language selector.
 
-- [ ] **Task 4.1 — Create Base Locale Catalogs (`appshell-lit/src/locales/`):**
+- [x] **Task 4.1 — Complete Base Locale Catalogs (`appshell-lit/src/locales/`):**
   - `pt-BR.js` (complete baseline)
-  - `en-US.js` (complete translation)
-  - `es-ES.js` (complete translation)
-- [ ] **Task 4.2 — Translate Appshell Chrome & Core Views:**
-  - Header & Footer (`app-header.js`, `app-footer.js`, `app-version.js`).
-  - Navigation Drawer (`app-shell.js` menu labels).
-  - Auth View (`auth-view.js` — login form, errors, session expiry).
-  - Notifications View (`user-notifications.js`, `config-notifications-view.js`).
-  - Accessibility View (`config-accessibility-view.js`).
-  - Privacy & Consent Banner (`consent-banner.js`, `config-privacy-view.js`).
-  - Connection & Offline Toast (`connection-status.js`).
-- [ ] **Task 4.3 — Language Preferences View (`config-language-view.js`):**
-  - Create a dedicated configuration view for selecting preferred language.
-  - List supported languages with native names ("Português", "English", "Español").
-  - Instant live switch with instant UI update without requiring full page reload.
-  - Link into the Settings Drawer alongside Accessibility, Privacy, and Notifications.
+  - `en-US.js` (complete 100%-parity translation)
+  - `es-ES.js` (complete 100%-parity translation)
+  - Deep-merge `registerCatalog` / `registerCatalogs`, `Intl.PluralRules` support in `t()`, `I18nController`, and `createAppShell({ i18n: { catalogs } })` wiring.
+- [x] **Task 4.2 — Translate Appshell Chrome & All Views:**
+  - Shell & Nav (`app-shell.js`, `app-header.js`, `app-crumb.js`, `app-clock.js`, `app-version.js`, `connection-status.js`, `not-found-view.js`) with reactive `I18nController` and live `document.title` updates.
+  - Auth & Account (`user-status.js`, `user-notifications.js`, `auth-view.js`, `user-profile-view.js`).
+  - All Config Views (`config-accessibility-view.js`, `config-backend-view.js`, `config-notifications-view.js`, `config-organization-view.js`, `config-privacy-view.js`, `config-wake-lock-view.js`, `config-web-push-view.js`, `config-webrtc-view.js`).
+- [x] **Task 4.3 — Language Preferences View (`config-language-view.js`):**
+  - Dedicated configuration view for selecting preferred language (`pt-BR`, `en-US`, `es-ES`) with live RTL/LTR indicator and `Intl` formatting preview.
+  - Instant live switch across the entire app without page reload.
+  - Linked in the Settings Drawer (`Config -> Idioma`).
 
 ---
 
 ### Phase 5: Demo Playground & Docs-as-Code
 > **Goal:** Expose language controls in the local demo playground and update documentation.
 
-- [ ] **Task 5.1 — Playground Language Selector in Appshell Demo:**
-  - Add a language dropdown in `appshell-lit/demo/` header.
-  - Demonstrate live switching of all multi-engine components simultaneously (Lit, ES6, Angular).
-- [ ] **Task 5.2 — Update Component Specifications in `docs/components/`:**
-  - Document the `lang` and `dir` attributes for `<fzl-crumb>`, `<fzl-clock>`, and other widgets.
-  - Document default internal labels and slot override mechanisms.
-- [ ] **Task 5.3 — Sync Custom Elements Manifest:**
+- [x] **Task 5.1 — Playground Language Selector & Translated Routes in Appshell Demo:**
+  - Added `<demo-locale-switcher>` (`PT` / `EN` / `ES`) in `appshell-lit/demo/main.js` header (`headerActions`).
+  - Added consumer catalogs in `appshell-lit/demo/locales.js` wired via `createAppShell({ i18n: { catalogs: demoCatalogs } })`, drawer `labelKey`, localized route titles/breadcrumbs, and reactive `demo/home-view.js`.
+- [x] **Task 5.2 — Update Architecture & Usage Documentation:**
+  - Updated `docs/architecture/004-internationalization-and-localization.md` and `appshell-lit/README.md`.
+- [x] **Task 5.3 — Sync Custom Elements Manifest:**
   - Run `npm run docs:sync` to reflect new attributes in markdown tables.
 
 ---
@@ -175,11 +163,10 @@ flowchart TD
 ### Phase 6: Validation, Tooling & CI
 > **Goal:** Automated checks to prevent missing translation keys and broken builds.
 
-- [ ] **Task 6.1 — Translation Parity Linter (`scripts/check-i18n.mjs`):**
-  - Node.js script comparing keys in `pt-BR.js`, `en-US.js`, and `es-ES.js`.
-  - Warns or fails CI if keys are missing in secondary languages.
-- [ ] **Task 6.2 — Full CI Test Run:**
-  - Add i18n test execution to monorepo test workflow (`npm test`).
+- [x] **Task 6.1 — Translation Parity Linter (`scripts/check-i18n.mjs`):**
+  - Node.js script (`npm run i18n:check`) verifying 100% key and `{placeholder}` parity across `pt-BR`, `en-US`, and `es-ES` in both `appshell-lit/src/locales/` and `appshell-lit/demo/locales.js`.
+- [x] **Task 6.2 — Full CI Test Run:**
+  - Integrated i18n integration tests into `npm test`.
 
 ---
 

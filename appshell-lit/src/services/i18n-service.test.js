@@ -161,4 +161,59 @@ describe('createI18nService', () => {
       globalThis.document = origDoc
     }
   })
+
+  it('registerCatalog faz deep-merge sem sobrescrever chaves irmãs e registerCatalogs mescla múltiplos idiomas', () => {
+    const service = createI18nService({ storage, autoDetect: false })
+    service.registerCatalog('pt-BR', { app: { a: 'Alpha', b: 'Beta' } })
+    service.registerCatalog('pt-BR', { app: { b: 'Beta 2', c: 'Gamma' } })
+    expect(service.t('app.a')).toBe('Alpha')
+    expect(service.t('app.b')).toBe('Beta 2')
+    expect(service.t('app.c')).toBe('Gamma')
+
+    service.registerCatalogs({
+      'pt-BR': { module: { title: 'Fundo' } },
+      'en-US': { module: { title: 'Fund' } },
+      'es-ES': { module: { title: 'Fondo' } },
+    })
+    expect(service.t('module.title')).toBe('Fundo')
+    service.setLocale('en-US')
+    expect(service.t('module.title')).toBe('Fund')
+    service.setLocale('es-ES')
+    expect(service.t('module.title')).toBe('Fondo')
+  })
+
+  it('suporta pluralização com Intl.PluralRules em objetos de tradução e use(config)', () => {
+    const service = createI18nService({ storage, autoDetect: false })
+    service.use({
+      catalogs: {
+        'pt-BR': {
+          inbox: {
+            items: {
+              zero: 'Nenhum item',
+              one: '1 item',
+              other: '{count} itens',
+            },
+          },
+        },
+        'en-US': {
+          inbox: {
+            items: {
+              zero: 'No items',
+              one: '1 item',
+              other: '{count} items',
+            },
+          },
+        },
+      },
+    })
+
+    expect(service.t('inbox.items', { count: 0 })).toBe('Nenhum item')
+    expect(service.t('inbox.items', { count: 1 })).toBe('1 item')
+    expect(service.t('inbox.items', { count: 5 })).toBe('5 itens')
+
+    service.setLocale('en-US')
+    expect(service.t('inbox.items', { count: 0 })).toBe('No items')
+    expect(service.t('inbox.items', { count: 1 })).toBe('1 item')
+    expect(service.t('inbox.items', { count: 3 })).toBe('3 items')
+  })
 })

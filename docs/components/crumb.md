@@ -110,9 +110,9 @@ and providing back navigation to the previous view.
 | `separator` | `separator` | `string` | `'›'` | Visual separator between breadcrumb items |
 | `show-back` | `showBack` | `boolean` | `true` | Whether to display the back button |
 | `back-disabled` | `backDisabled` | `boolean` | `false` | Whether the back button is disabled |
-| `back-label` | `backLabel` | `string` | `'Voltar'` | Label for the back navigation button |
+| `back-label` | `backLabel` | `string` | `''` | Label for the back navigation button (defaults to localized label via FzlLocaleController) |
 | `back-href` | `backHref` | `string` | `''` | Optional explicit target URL/hash for the back button |
-| `aria-label` | `ariaLabel` | `string` | `'Navegação estrutural'` | Accessible label for the `<nav>` landmark |
+| `aria-label` | `ariaLabel` | `string` | `''` | Accessible label for the `<nav>` landmark (defaults to localized label via FzlLocaleController) |
 
 #### Events
 | Event Name | Detail Type | Description |

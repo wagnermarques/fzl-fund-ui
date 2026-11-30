@@ -2,6 +2,7 @@ import { LitElement, html, css } from 'lit'
 import { announce } from '../a11y/index.js'
 import { CONFIG_FILE, configSource } from '../app-config.js'
 import { backendService } from '../services/backend-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Config > Backend — os backends que o app declarou no appshell.config.js:
  *  endereço, de onde o endereço veio (arquivo ou variável de ambiente), se
@@ -85,6 +86,7 @@ export class ConfigBackendView extends LitElement {
     super()
     this._tick = 0
     this._checking = new Set()
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -101,23 +103,26 @@ export class ConfigBackendView extends LitElement {
     this._checking = new Set([...this._checking, name])
     const { reachable } = await backendService.check(name)
     this._checking = new Set([...this._checking].filter((n) => n !== name))
-    announce(`${name}: ${reachable ? 'respondendo' : 'não responde'}`)
+    announce(
+      `${name}: ${reachable ? this._i18n.t('backend.announceReachable') : this._i18n.t('backend.announceUnreachable')}`,
+    )
   }
 
   _source(name) {
     const source = configSource(`backends.${name}.url`)
-    if (!source) return 'não configurado'
-    return source === CONFIG_FILE ? CONFIG_FILE : `variável de ambiente ${source}`
+    if (!source) return this._i18n.t('backend.sourceNotConfigured')
+    return source === CONFIG_FILE ? CONFIG_FILE : this._i18n.t('backend.sourceEnvVar', { source })
   }
 
   _status({ name, url, health }) {
-    if (!url) return html`<span class="unset">Endereço não configurado</span>`
-    if (this._checking.has(name)) return html`Verificando…`
+    if (!url) return html`<span class="unset">${this._i18n.t('backend.statusUnset')}</span>`
+    if (this._checking.has(name)) return html`${this._i18n.t('backend.checking')}`
     const { reachable, checkedAt, error } = backendService.status(name)
-    const when = checkedAt ? ` · ${new Date(checkedAt).toLocaleTimeString()}` : ''
-    if (reachable === true) return html`<span class="ok">Respondendo${when}</span>`
-    if (reachable === false) return html`<span class="down">Não responde${error ? ` (${error})` : ''}${when}</span>`
-    return health ? 'Ainda não verificado' : 'Sem checagem de saúde (health) — o estado aparece após a primeira chamada'
+    const when = checkedAt ? ` · ${new Date(checkedAt).toLocaleTimeString(this._i18n.locale)}` : ''
+    if (reachable === true) return html`<span class="ok">${this._i18n.t('backend.statusOnline')}${when}</span>`
+    if (reachable === false)
+      return html`<span class="down">${this._i18n.t('backend.statusOffline')}${error ? ` (${error})` : ''}${when}</span>`
+    return health ? this._i18n.t('backend.statusPending') : this._i18n.t('backend.statusNoHealth')
   }
 
   _icon(name, url) {
@@ -134,20 +139,20 @@ export class ConfigBackendView extends LitElement {
       <section class="backend" aria-labelledby="b-${name}">
         <h2 id="b-${name}">${this._icon(name, url)} ${name}</h2>
         <dl>
-          <dt>Endereço</dt>
+          <dt>${this._i18n.t('backend.labelUrl')}</dt>
           <dd>${url ? html`<code>${url}</code>` : html`<span class="unset">—</span>`}</dd>
-          <dt>Definido em</dt>
+          <dt>${this._i18n.t('backend.labelSource')}</dt>
           <dd>${this._source(name)}</dd>
-          <dt>Login</dt>
-          <dd>${auth === 'bearer' ? 'Envia o token de quem está logado (Bearer)' : 'Não envia'}</dd>
-          <dt>Tempo limite</dt>
-          <dd>${timeoutMs / 1000} s</dd>
-          <dt>Estado</dt>
+          <dt>${this._i18n.t('backend.labelAuth')}</dt>
+          <dd>${auth === 'bearer' ? this._i18n.t('backend.authBearer') : this._i18n.t('backend.authNone')}</dd>
+          <dt>${this._i18n.t('backend.labelTimeout')}</dt>
+          <dd>${this._i18n.t('backend.timeoutSeconds', { seconds: timeoutMs / 1000 })}</dd>
+          <dt>${this._i18n.t('backend.labelState')}</dt>
           <dd role="status">${this._status(backend)}</dd>
         </dl>
         ${url && health
           ? html`<md-outlined-button ?disabled=${this._checking.has(name)} @click=${() => this._check(name)}
-              >Verificar agora</md-outlined-button
+              >${this._i18n.t('backend.refreshAll')}</md-outlined-button
             >`
           : ''}
       </section>
@@ -157,18 +162,14 @@ export class ConfigBackendView extends LitElement {
   render() {
     const backends = backendService.list()
     return html`
-      <h1>Backend</h1>
+      <h1>${this._i18n.t('backend.heading')}</h1>
       <p class="hint">
-        Os servidores que este app usa. Os endereços são definidos pelo app — em
-        <code>${CONFIG_FILE}</code> ou, por ambiente, em variáveis
-        <code>VITE_APPSHELL_BACKENDS_&lt;NOME&gt;_URL</code> — e não podem ser alterados por aqui.
+        ${this._i18n.t('backend.introPart1')}<code>${CONFIG_FILE}</code>${this._i18n.t('backend.introPart2')}<code>VITE_APPSHELL_BACKENDS_&lt;NOME&gt;_URL</code>${this._i18n.t('backend.introPart3')}
       </p>
       ${backends.length
         ? backends.map((backend) => this._renderBackend(backend))
         : html`<p>
-            Nenhum backend declarado. Declare em <code>backends</code> no
-            <code>${CONFIG_FILE}</code>, por exemplo
-            <code>backends: { api: { url: 'https://api.exemplo.com', auth: 'bearer', health: '/health' } }</code>.
+            ${this._i18n.t('backend.emptyPart1')}<code>backends</code>${this._i18n.t('backend.emptyPart2')}<code>${CONFIG_FILE}</code>${this._i18n.t('backend.emptyPart3')}<code>backends: { api: { url: 'https://api.exemplo.com', auth: 'bearer', health: '/health' } }</code>${this._i18n.t('backend.emptyPart4')}
           </p>`}
     `
   }

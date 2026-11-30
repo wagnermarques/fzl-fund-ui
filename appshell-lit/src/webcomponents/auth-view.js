@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { authService } from '../services/auth-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 import {
   navigateHome,
   navigateToAccount,
@@ -115,6 +116,7 @@ export class AuthView extends LitElement {
     this._done = null
     this._error = null
     this._busy = false
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -156,7 +158,7 @@ export class AuthView extends LitElement {
     const screen = this._screen()
     this._error = null
     if ('passwordConfirm' in data && data.password !== data.passwordConfirm) {
-      this._error = 'As senhas não conferem.'
+      this._error = this._i18n.t('auth.validation.passwordMismatch')
       return
     }
 
@@ -194,9 +196,9 @@ export class AuthView extends LitElement {
     if (this._done) return this._renderDone(screen)
     if (['forgot', 'reset', 'change'].includes(screen) && !authService.supports(OPERATION_OF[screen])) {
       return html`
-        <h1>Senha</h1>
-        <p class="subtitle">Este app não oferece essa operação.</p>
-        <md-text-button @click=${navigateToLogin}>Voltar para o login</md-text-button>
+        <h1>${this._i18n.t('auth.passwordOperationTitle')}</h1>
+        <p class="subtitle">${this._i18n.t('auth.passwordOperationUnsupported')}</p>
+        <md-text-button @click=${navigateToLogin}>${this._i18n.t('auth.backToSignin')}</md-text-button>
       `
     }
     if (screen === 'forgot') return this._renderForgot()
@@ -204,7 +206,12 @@ export class AuthView extends LitElement {
     return this._renderForm(screen)
   }
 
-  _passwordField({ name = 'password', label = 'Senha', autocomplete = 'new-password', hint = true } = {}) {
+  _passwordField({
+    name = 'password',
+    label = this._i18n.t('auth.password'),
+    autocomplete = 'new-password',
+    hint = true,
+  } = {}) {
     const min = authService.passwordMinLength()
     return html`<md-outlined-text-field
       name=${name}
@@ -212,7 +219,7 @@ export class AuthView extends LitElement {
       type="password"
       autocomplete=${autocomplete}
       minlength=${hint ? min : 0}
-      supporting-text=${hint ? `Mínimo de ${min} caracteres.` : ''}
+      supporting-text=${hint ? this._i18n.t('auth.passwordMinHint', { min }) : ''}
       required
     ></md-outlined-text-field>`
   }
@@ -223,40 +230,52 @@ export class AuthView extends LitElement {
 
   _renderForgot() {
     return html`
-      <h1>Esqueci minha senha</h1>
-      <p class="subtitle">Informe o e-mail da sua conta e enviaremos um link para criar uma nova senha.</p>
+      <h1>${this._i18n.t('auth.forgotHeading')}</h1>
+      <p class="subtitle">${this._i18n.t('auth.forgotHint')}</p>
       <form @submit=${this._submit} novalidate>
         <md-outlined-text-field
           name="email"
-          label="E-mail"
+          label=${this._i18n.t('auth.email')}
           type="email"
           autocomplete="email"
           required
         ></md-outlined-text-field>
         ${this._renderError()}
-        <md-filled-button type="submit" ?disabled=${this._busy}>Enviar link</md-filled-button>
+        <md-filled-button type="submit" ?disabled=${this._busy}>${this._i18n.t('auth.sendResetLink')}</md-filled-button>
       </form>
-      <p class="switch">Lembrou a senha? <md-text-button @click=${navigateToLogin}>Entrar</md-text-button></p>
+      <p class="switch">
+        ${this._i18n.t('auth.rememberedPassword')}
+        <md-text-button @click=${navigateToLogin}>${this._i18n.t('auth.login')}</md-text-button>
+      </p>
     `
   }
 
   _renderNewPassword(screen) {
     const change = screen === 'change'
     return html`
-      <h1>${change ? 'Alterar senha' : 'Criar nova senha'}</h1>
+      <h1>${change ? this._i18n.t('auth.changePasswordHeading') : this._i18n.t('auth.newPasswordHeading')}</h1>
       <p class="subtitle">
-        ${change ? 'Confirme a senha atual e escolha a nova.' : 'Escolha a nova senha da sua conta.'}
+        ${change ? this._i18n.t('auth.changePasswordSubtitle') : this._i18n.t('auth.resetPasswordSubtitle')}
       </p>
       <form @submit=${this._submit} novalidate>
         ${change
-          ? this._passwordField({ name: 'currentPassword', label: 'Senha atual', autocomplete: 'current-password', hint: false })
+          ? this._passwordField({
+              name: 'currentPassword',
+              label: this._i18n.t('auth.currentPassword'),
+              autocomplete: 'current-password',
+              hint: false,
+            })
           : ''}
-        ${this._passwordField({ label: 'Nova senha' })}
-        ${this._passwordField({ name: 'passwordConfirm', label: 'Confirmar nova senha', hint: false })}
+        ${this._passwordField({ label: this._i18n.t('auth.newPassword') })}
+        ${this._passwordField({
+          name: 'passwordConfirm',
+          label: this._i18n.t('auth.confirmNewPassword'),
+          hint: false,
+        })}
         ${this._renderError()}
         <div class="actions">
-          <md-filled-button type="submit" ?disabled=${this._busy}>Salvar senha</md-filled-button>
-          ${change ? html`<md-text-button type="button" @click=${navigateToAccount}>Cancelar</md-text-button>` : ''}
+          <md-filled-button type="submit" ?disabled=${this._busy}>${this._i18n.t('auth.savePasswordSubmit')}</md-filled-button>
+          ${change ? html`<md-text-button type="button" @click=${navigateToAccount}>${this._i18n.t('common.cancel')}</md-text-button>` : ''}
         </div>
       </form>
     `
@@ -266,28 +285,28 @@ export class AuthView extends LitElement {
     if (screen === 'forgot') {
       const { previewUrl } = this._done
       return html`
-        <h1>Verifique seu e-mail</h1>
+        <h1>${this._i18n.t('auth.checkEmailHeading')}</h1>
         <p class="subtitle">
-          Se houver uma conta com esse e-mail, você vai receber um link para criar uma nova senha.
+          ${this._i18n.t('auth.forgotSent')}
         </p>
         ${previewUrl
           ? html`<p class="notice done">
-              Link de recuperação pronto:
+              ${this._i18n.t('auth.resetLinkReady')}
               <a href=${previewUrl}>${previewUrl}</a>
             </p>`
           : ''}
-        <md-text-button @click=${navigateToLogin}>Voltar para o login</md-text-button>
+        <md-text-button @click=${navigateToLogin}>${this._i18n.t('auth.backToSignin')}</md-text-button>
       `
     }
     const signedIn = screen === 'change' || this._done.user
     return html`
-      <h1>Senha alterada</h1>
+      <h1>${this._i18n.t('auth.passwordChangedHeading')}</h1>
       <p class="subtitle">
-        ${signedIn ? 'Sua nova senha já está valendo.' : 'Sua nova senha já está valendo. Entre com ela.'}
+        ${signedIn ? this._i18n.t('auth.passwordChangedSignedIn') : this._i18n.t('auth.passwordChangedSignedOut')}
       </p>
       ${signedIn
-        ? html`<md-filled-button @click=${navigateToAccount}>Minha conta</md-filled-button>`
-        : html`<md-filled-button @click=${navigateToLogin}>Entrar</md-filled-button>`}
+        ? html`<md-filled-button @click=${navigateToAccount}>${this._i18n.t('auth.myAccount')}</md-filled-button>`
+        : html`<md-filled-button @click=${navigateToLogin}>${this._i18n.t('auth.login')}</md-filled-button>`}
     `
   }
 
@@ -321,23 +340,21 @@ export class AuthView extends LitElement {
   _renderRedirect(screen) {
     const isSignup = screen === 'signup'
     return html`
-      <h1>${isSignup ? 'Criar conta' : 'Entrar'}</h1>
+      <h1>${isSignup ? this._i18n.t('auth.createAccountHeading') : this._i18n.t('auth.login')}</h1>
       <p class="subtitle">
-        ${isSignup
-          ? 'Você será levado à página de cadastro da sua conta e depois volta para o app.'
-          : 'Você será levado à página de login da sua conta e depois volta para o app.'}
+        ${isSignup ? this._i18n.t('auth.redirectSignupSubtitle') : this._i18n.t('auth.redirectSigninSubtitle')}
       </p>
       ${this._renderError()}
       <md-filled-button ?disabled=${this._busy} @click=${isSignup ? this._signUpWithRedirect : this._signInWithRedirect}>
         <md-icon slot="icon">${isSignup ? 'person_add' : 'login'}</md-icon>
-        ${isSignup ? 'Criar conta' : 'Entrar'}
+        ${isSignup ? this._i18n.t('auth.signupSubmit') : this._i18n.t('auth.signinSubmit')}
       </md-filled-button>
 
       ${isSignup
-        ? html`<p class="switch">Já tem conta? <md-text-button @click=${navigateToLogin}>Entrar</md-text-button></p>`
+        ? html`<p class="switch">${this._i18n.t('auth.hasAccountPrompt')} <md-text-button @click=${navigateToLogin}>${this._i18n.t('auth.login')}</md-text-button></p>`
         : authService.supports('signUp')
           ? html`<p class="switch">
-              Não tem conta? <md-text-button @click=${navigateToSignup}>Criar conta</md-text-button>
+              ${this._i18n.t('auth.noAccountPrompt')} <md-text-button @click=${navigateToSignup}>${this._i18n.t('auth.signUp')}</md-text-button>
             </p>`
           : ''}
     `
@@ -357,7 +374,7 @@ export class AuthView extends LitElement {
   }
 
   _handleSocialError(e) {
-    this._error = e.detail?.error || 'Erro na autenticação social.'
+    this._error = e.detail?.error || this._i18n.t('auth.socialError')
     this._busy = false
   }
 
@@ -368,9 +385,9 @@ export class AuthView extends LitElement {
     const signup = screen === 'signup' && authService.supports('signUp')
     const socialAuth = authService.getSocialAuthConfig()
     return html`
-      <h1>${signup ? 'Criar conta' : 'Entrar'}</h1>
+      <h1>${signup ? this._i18n.t('auth.createAccountHeading') : this._i18n.t('auth.login')}</h1>
       <p class="subtitle">
-        ${signup ? 'Preencha os dados abaixo para criar sua conta.' : 'Acesse com seu e-mail e senha.'}
+        ${signup ? this._i18n.t('auth.signupSubtitle') : this._i18n.t('auth.signinSubtitle')}
       </p>
 
       ${authService.supports('signInWithSocial') && socialAuth.enabled !== false
@@ -389,7 +406,7 @@ export class AuthView extends LitElement {
             (socialAuth.requestDriveScope === true
               ? 'openid profile email User.Read Files.ReadWrite'
               : 'openid profile email User.Read')}
-            divider-text="ou continue com e-mail"
+            divider-text=${this._i18n.t('auth.socialDivider')}
             @fzl-social-login-success=${this._handleSocialSuccess}
             @fzl-social-login-error=${this._handleSocialError}
           ></fzl-social-login>`
@@ -399,14 +416,14 @@ export class AuthView extends LitElement {
         ${signup
           ? html`<md-outlined-text-field
               name="name"
-              label="Nome"
+              label=${this._i18n.t('auth.nameLabel')}
               autocomplete="name"
               required
             ></md-outlined-text-field>`
           : ''}
         <md-outlined-text-field
           name="email"
-          label="E-mail"
+          label=${this._i18n.t('auth.email')}
           type="email"
           autocomplete="email"
           required
@@ -414,13 +431,13 @@ export class AuthView extends LitElement {
         ${signup ? this._passwordField() : this._passwordField({ autocomplete: 'current-password', hint: false })}
         ${!signup && authService.supports('requestPasswordReset')
           ? html`<md-text-button class="forgot" type="button" @click=${navigateToForgotPassword}>
-              Esqueci minha senha
+              ${this._i18n.t('auth.forgotPassword')}
             </md-text-button>`
           : ''}
         ${signup
           ? html`<md-outlined-text-field
               name="passwordConfirm"
-              label="Confirmar senha"
+              label=${this._i18n.t('auth.confirmPassword')}
               type="password"
               autocomplete="new-password"
               required
@@ -428,15 +445,15 @@ export class AuthView extends LitElement {
           : ''}
         ${this._renderError()}
         <md-filled-button type="submit" ?disabled=${this._busy}>
-          ${signup ? 'Criar conta' : 'Entrar'}
+          ${signup ? this._i18n.t('auth.signupSubmit') : this._i18n.t('auth.signinSubmit')}
         </md-filled-button>
       </form>
 
       ${signup
-        ? html`<p class="switch">Já tem conta? <md-text-button @click=${navigateToLogin}>Entrar</md-text-button></p>`
+        ? html`<p class="switch">${this._i18n.t('auth.hasAccountPrompt')} <md-text-button @click=${navigateToLogin}>${this._i18n.t('auth.login')}</md-text-button></p>`
         : authService.supports('signUp')
           ? html`<p class="switch">
-              Não tem conta? <md-text-button @click=${navigateToSignup}>Criar conta</md-text-button>
+              ${this._i18n.t('auth.noAccountPrompt')} <md-text-button @click=${navigateToSignup}>${this._i18n.t('auth.signUp')}</md-text-button>
             </p>`
           : ''}
     `

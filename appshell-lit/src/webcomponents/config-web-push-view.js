@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { announce } from '../a11y/index.js'
 import { pushService } from '../services/push-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 import { storageKey } from '../storage-keys.js'
 import './web-push.js'
 
@@ -279,11 +280,14 @@ export class ConfigWebPushView extends LitElement {
     this._permission = pushService.permission()
     this._busy = false
     this._statusMessage = ''
+    this._statusKey = ''
+    this._statusError = ''
     this._statusType = ''
-    this._testTitle = 'Novo Processo BPMS'
-    this._testBody = 'A solicitação de adiantamento #1042 requer sua aprovação.'
+    this._testTitle = null
+    this._testBody = null
     this._testUrl = '#/componentes'
     this._subscriptionJson = ''
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -327,9 +331,11 @@ export class ConfigWebPushView extends LitElement {
         topics: this.topics,
       }
       globalThis.localStorage?.setItem(storageKey(STORAGE_CONFIG_KEY), JSON.stringify(config))
-      this._statusMessage = 'Configurações de Web Push salvas com sucesso!'
+      this._statusKey = 'webPush.savedSuccess'
+      this._statusError = ''
+      this._statusMessage = this._i18n.t(this._statusKey)
       this._statusType = 'success'
-      announce('Configurações de Web Push salvas')
+      announce(this._i18n.t('webPush.savedAnnouncement'))
 
       // Atualiza o componente interno
       const el = this.shadowRoot?.querySelector('#webPushEl')
@@ -340,7 +346,9 @@ export class ConfigWebPushView extends LitElement {
         el.topics = this.topics
       }
     } catch (err) {
-      this._statusMessage = 'Falha ao salvar configurações: ' + err.message
+      this._statusKey = ''
+      this._statusError = this._i18n.t('webPush.saveErrorPrefix') + err.message
+      this._statusMessage = this._statusError
       this._statusType = 'error'
     }
   }
@@ -372,7 +380,9 @@ export class ConfigWebPushView extends LitElement {
 
   _generateMockKey() {
     this.vapidKey = DEMO_VAPID_KEY
-    this._statusMessage = 'Chave VAPID pública de demonstração preenchida!'
+    this._statusKey = 'webPush.demoKeyGenerated'
+    this._statusError = ''
+    this._statusMessage = this._i18n.t(this._statusKey)
     this._statusType = 'success'
   }
 
@@ -390,6 +400,8 @@ export class ConfigWebPushView extends LitElement {
   async _toggleSubscription(e) {
     const wantActive = e.target.checked
     this._busy = true
+    this._statusKey = ''
+    this._statusError = ''
     this._statusMessage = ''
     try {
       if (wantActive) {
@@ -400,13 +412,15 @@ export class ConfigWebPushView extends LitElement {
           el.endpointUrl = this.endpointUrl
         }
         await pushService.enable()
-        announce('Notificações ativadas')
+        announce(this._i18n.t('webPush.announceEnabled'))
       } else {
         await pushService.disable()
-        announce('Notificações desativadas')
+        announce(this._i18n.t('webPush.announceDisabled'))
       }
     } catch (err) {
-      this._statusMessage = err.message || 'Erro ao alterar inscrição de Web Push.'
+      this._statusKey = err.message ? '' : 'webPush.toggleError'
+      this._statusError = err.message || ''
+      this._statusMessage = this._statusError || this._i18n.t(this._statusKey)
       this._statusType = 'error'
     } finally {
       this._busy = false
@@ -417,12 +431,16 @@ export class ConfigWebPushView extends LitElement {
   _sendSimulatedPush() {
     const el = this.shadowRoot.querySelector('#webPushEl')
     if (el) {
+      const titleVal = this._testTitle ?? this._i18n.t('webPush.defaultTestTitle')
+      const bodyVal = this._testBody ?? this._i18n.t('webPush.defaultTestBody')
       el.simulatePush({
-        title: this._testTitle || 'Teste de Web Push',
-        body: this._testBody || 'Corpo da mensagem de notificação recebida.',
+        title: titleVal || this._i18n.t('webPush.fallbackTestTitle'),
+        body: bodyVal || this._i18n.t('webPush.fallbackTestBody'),
         url: this._testUrl || null,
       })
-      this._statusMessage = 'Notificação de teste disparada com sucesso!'
+      this._statusKey = 'webPush.testSentSuccess'
+      this._statusError = ''
+      this._statusMessage = this._i18n.t(this._statusKey)
       this._statusType = 'success'
     }
   }
@@ -430,23 +448,33 @@ export class ConfigWebPushView extends LitElement {
   _copySubscriptionJson() {
     if (!this._subscriptionJson) return
     navigator.clipboard?.writeText(this._subscriptionJson).then(() => {
-      announce('Inscrição copiada')
-      this._statusMessage = 'JSON da inscrição copiado para a área de transferência!'
+      announce(this._i18n.t('webPush.copyAnnounced'))
+      this._statusKey = 'webPush.copySuccess'
+      this._statusError = ''
+      this._statusMessage = this._i18n.t(this._statusKey)
       this._statusType = 'success'
     })
   }
 
   render() {
-    const availableTopics = ['alertas', 'processos', 'sistema', 'financeiro', 'relatorios']
+    const availableTopics = [
+      { id: 'alertas', labelKey: 'webPush.topicAlerts' },
+      { id: 'processos', labelKey: 'webPush.topicProcesses' },
+      { id: 'sistema', labelKey: 'webPush.topicSystem' },
+      { id: 'financeiro', labelKey: 'webPush.topicFinance' },
+      { id: 'relatorios', labelKey: 'webPush.topicReports' },
+    ]
     const selectedTopics = this.topics.split(',').map((t) => t.trim())
+    const resolvedStatus = this._statusError || (this._statusKey ? this._i18n.t(this._statusKey) : '')
+    const testTitle = this._testTitle ?? this._i18n.t('webPush.defaultTestTitle')
+    const testBody = this._testBody ?? this._i18n.t('webPush.defaultTestBody')
 
     return html`
-      <h1>Web Push</h1>
-      <div class="breadcrumb">Início › Config › Web Push</div>
+      <h1>${this._i18n.t('webPush.heading')}</h1>
+      <div class="breadcrumb">${this._i18n.t('crumb.home')} › ${this._i18n.t('nav.configDrawer')} › ${this._i18n.t('webPush.heading')}</div>
 
       <div class="intro-card">
-        O componente <strong>&lt;fzl-web-push&gt;</strong> gerencia o ciclo de vida completo de notificações Web Push.
-        Configure abaixo as credenciais de servidor VAPID, endpoints de integração e realize testes de recebimento de notificações mesmo sem um servidor de backend ativo.
+        ${this._i18n.t('webPush.introPrefix')}<strong>&lt;fzl-web-push&gt;</strong>${this._i18n.t('webPush.introSuffix')}
       </div>
 
       <!-- Instância do Web Push Component para exibição condicional e testes -->
@@ -458,100 +486,100 @@ export class ConfigWebPushView extends LitElement {
         .topics=${this.topics}
       ></fzl-web-push>
 
-      ${this._statusMessage
-        ? html`<div class="status-alert ${this._statusType}" role="alert">${this._statusMessage}</div>`
+      ${resolvedStatus
+        ? html`<div class="status-alert ${this._statusType}" role="alert">${resolvedStatus}</div>`
         : ''}
 
       <!-- 1. Configurações de Integração -->
       <div class="section-card">
-        <h2><span>⚙️</span> Parâmetros do Provedor Push</h2>
+        <h2><span>⚙️</span> ${this._i18n.t('webPush.providerHeading')}</h2>
 
         <div class="form-group">
-          <label for="vapidKeyInput">Chave Pública VAPID (applicationServerKey)</label>
+          <label for="vapidKeyInput">${this._i18n.t('webPush.vapidLabel')}</label>
           <div class="input-row">
             <input
               id="vapidKeyInput"
               type="text"
-              placeholder="Ex: BEl62iUYgUivxIkv69yViEuiBIa..."
+              placeholder=${this._i18n.t('webPush.vapidPlaceholder')}
               .value=${this.vapidKey}
               @input=${(e) => (this.vapidKey = e.target.value)}
             />
-            <button class="btn btn-secondary" @click=${this._generateMockKey}>Gerar Chave Demo</button>
+            <button class="btn btn-secondary" @click=${this._generateMockKey}>${this._i18n.t('webPush.generateDemoKey')}</button>
           </div>
-          <div class="hint">Chave pública em formato base64url fornecida pelo seu servidor push.</div>
+          <div class="hint">${this._i18n.t('webPush.vapidHint')}</div>
         </div>
 
         <div class="form-group">
-          <label for="endpointInput">Endpoint de Registro no Backend (URL)</label>
+          <label for="endpointInput">${this._i18n.t('webPush.endpointLabel')}</label>
           <input
             id="endpointInput"
             type="url"
-            placeholder="Ex: https://api.exemplo.com/api/push/subscriptions"
+            placeholder=${this._i18n.t('webPush.endpointPlaceholder')}
             .value=${this.endpointUrl}
             @input=${(e) => (this.endpointUrl = e.target.value)}
           />
-          <div class="hint">Endereço HTTP onde a aplicação envia o JSON da inscrição (onSubscribe).</div>
+          <div class="hint">${this._i18n.t('webPush.endpointHint')}</div>
         </div>
 
         <div class="form-group">
           <label class="switch-label">
-            <span>Solicitar permissão automaticamente (Auto-Prompt)</span>
+            <span>${this._i18n.t('webPush.autoPromptLabel')}</span>
             <input
               type="checkbox"
               .checked=${this.autoPrompt}
               @change=${(e) => (this.autoPrompt = e.target.checked)}
             />
           </label>
-          <div class="hint">Exibe o banner discreto no topo da aplicação quando o usuário ainda não decidiu.</div>
+          <div class="hint">${this._i18n.t('webPush.autoPromptHint')}</div>
         </div>
 
         <div class="form-group">
-          <label>Tópicos de Interesse</label>
+          <label>${this._i18n.t('webPush.topicsLabel')}</label>
           <div class="topics-grid">
             ${availableTopics.map(
               (topic) => html`
                 <div
-                  class="topic-chip ${selectedTopics.includes(topic) ? 'selected' : ''}"
-                  @click=${() => this._toggleTopic(topic)}
+                  class="topic-chip ${selectedTopics.includes(topic.id) ? 'selected' : ''}"
+                  @click=${() => this._toggleTopic(topic.id)}
                 >
-                  <span>${selectedTopics.includes(topic) ? '✓' : '+'}</span>
-                  <span>${topic}</span>
+                  <span>${selectedTopics.includes(topic.id) ? '✓' : '+'}</span>
+                  <span>${this._i18n.t(topic.labelKey)}</span>
                 </div>
               `,
             )}
           </div>
-          <div class="hint">Categorias enviadas ao backend para filtrar quais notificações este dispositivo deve receber.</div>
+          <div class="hint">${this._i18n.t('webPush.topicsHint')}</div>
         </div>
 
-        <button class="btn btn-primary" @click=${this._saveConfig}>Salvar Configurações</button>
+        <button class="btn btn-primary" @click=${this._saveConfig}>${this._i18n.t('webPush.saveButton')}</button>
       </div>
 
       <!-- 2. Estado e Diagnóstico do Dispositivo -->
       <div class="section-card">
-        <h2><span>📱</span> Diagnóstico do Dispositivo</h2>
+        <h2><span>📱</span> ${this._i18n.t('webPush.diagnosticsHeading')}</h2>
 
         <dl class="diagnostics-grid">
-          <dt>Suporte a Web Push:</dt>
-          <dd>${pushService.isSupported() ? '✅ Suportado' : '❌ Não suportado neste navegador'}</dd>
+          <dt>${this._i18n.t('webPush.supportLabel')}</dt>
+          <dd>${pushService.isSupported() ? this._i18n.t('webPush.supportedBadge') : this._i18n.t('webPush.unsupportedBadge')}</dd>
 
-          <dt>Permissão do Navegador:</dt>
+          <dt>${this._i18n.t('webPush.permissionLabel')}</dt>
           <dd>
             <span class="status-badge ${this._permission}">
               ${this._permission === 'granted'
-                ? 'Concedida'
+                ? this._i18n.t('webPush.permGranted')
                 : this._permission === 'denied'
-                  ? 'Bloqueada'
-                  : 'Padrão (Pendente)'}
+                  ? this._i18n.t('webPush.permDenied')
+                  : this._i18n.t('webPush.permDefault')}
             </span>
           </dd>
 
-          <dt>Inscrição Ativa:</dt>
-          <dd>${this._active ? '🟢 Inscrito e Ativo' : '⚪ Inativo'}</dd>
+          <dt>${this._i18n.t('webPush.subscriptionLabel')}</dt>
+          <dd>${this._active ? this._i18n.t('webPush.subscribedBadge') : this._i18n.t('webPush.unsubscribedBadge')}</dd>
         </dl>
 
         <div class="form-group">
           <label class="switch-label">
-            <span>Receber notificações push neste navegador</span>
+            <span>${this._i18n.t('webPush.enableSwitch')}</span>
             <input
               type="checkbox"
               ?checked=${Boolean(this._active)}
@@ -564,9 +592,9 @@ export class ConfigWebPushView extends LitElement {
         ${this._subscriptionJson
           ? html`
               <div class="form-group">
-                <label>Dados da Inscrição Ativa (PushSubscription JSON):</label>
+                <label>${this._i18n.t('webPush.activeJsonLabel')}</label>
                 <pre class="json-box">${this._subscriptionJson}</pre>
-                <button class="btn btn-secondary" @click=${this._copySubscriptionJson}>Copiar JSON</button>
+                <button class="btn btn-secondary" @click=${this._copySubscriptionJson}>${this._i18n.t('webPush.copyJsonButton')}</button>
               </div>
             `
           : ''}
@@ -574,33 +602,33 @@ export class ConfigWebPushView extends LitElement {
 
       <!-- 3. Simulador de Notificações Push -->
       <div class="section-card">
-        <h2><span>🔔</span> Simulador de Notificações Push</h2>
+        <h2><span>🔔</span> ${this._i18n.t('webPush.simulatorHeading')}</h2>
         <div class="hint" style="margin-bottom: 14px;">
-          Teste o comportamento do componente e os eventos recebidos mesmo sem conexão com o servidor de push.
+          ${this._i18n.t('webPush.simulatorHint')}
         </div>
 
         <div class="form-group">
-          <label for="testTitleInput">Título da Notificação</label>
+          <label for="testTitleInput">${this._i18n.t('webPush.simulatorTitleLabel')}</label>
           <input
             id="testTitleInput"
             type="text"
-            .value=${this._testTitle}
+            .value=${testTitle}
             @input=${(e) => (this._testTitle = e.target.value)}
           />
         </div>
 
         <div class="form-group">
-          <label for="testBodyInput">Mensagem / Conteúdo</label>
+          <label for="testBodyInput">${this._i18n.t('webPush.simulatorBodyLabel')}</label>
           <input
             id="testBodyInput"
             type="text"
-            .value=${this._testBody}
+            .value=${testBody}
             @input=${(e) => (this._testBody = e.target.value)}
           />
         </div>
 
         <div class="form-group">
-          <label for="testUrlInput">URL de Ação (Opcional)</label>
+          <label for="testUrlInput">${this._i18n.t('webPush.simulatorUrlLabel')}</label>
           <input
             id="testUrlInput"
             type="text"
@@ -610,7 +638,7 @@ export class ConfigWebPushView extends LitElement {
         </div>
 
         <button class="btn btn-primary" @click=${this._sendSimulatedPush}>
-          🚀 Enviar Notificação de Teste
+          ${this._i18n.t('webPush.simulatorSend')}
         </button>
       </div>
     `

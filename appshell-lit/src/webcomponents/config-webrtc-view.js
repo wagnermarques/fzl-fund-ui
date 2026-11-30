@@ -2,6 +2,7 @@ import { LitElement, html, css } from 'lit'
 import { announce } from '../a11y/index.js'
 import { configSource } from '../app-config.js'
 import { webrtcService } from '../services/webrtc-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /**
  * Config > Áudio, Vídeo & WebRTC — diagnóstico de capacidades WebRTC,
@@ -124,8 +125,9 @@ export class ConfigWebRtcView extends LitElement {
     super()
     this._prefs = webrtcService.getPreferences()
     this._cfg = webrtcService.getConfig()
-    this._status = ''
+    this._statusKey = ''
     this._diag = null
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -156,14 +158,14 @@ export class ConfigWebRtcView extends LitElement {
       preferredSignalingMode: this._prefs.preferredSignalingMode,
       signalingUrlOverride: this._prefs.signalingUrlOverride,
     })
-    this._status = 'Preferências WebRTC salvas neste aparelho.'
-    announce(this._status)
+    this._statusKey = 'webrtc.prefsSaved'
+    announce(this._i18n.t(this._statusKey))
   }
 
   _resetPrefs() {
     this._prefs = webrtcService.resetPreferences()
-    this._status = 'Preferências WebRTC restauradas para o padrão do app.'
-    announce(this._status)
+    this._statusKey = 'webrtc.prefsReset'
+    announce(this._i18n.t(this._statusKey))
   }
 
   _onDeviceChange(e) {
@@ -173,8 +175,8 @@ export class ConfigWebRtcView extends LitElement {
       videoDeviceId,
       audioOutputId,
     })
-    this._status = 'Dispositivos de áudio e vídeo atualizados.'
-    announce(this._status)
+    this._statusKey = 'webrtc.devicesUpdated'
+    announce(this._i18n.t(this._statusKey))
   }
 
   render() {
@@ -185,61 +187,59 @@ export class ConfigWebRtcView extends LitElement {
       : 'stun:stun.l.google.com:19302'
 
     return html`
-      <h1>Áudio, Vídeo &amp; WebRTC</h1>
+      <h1>${this._i18n.t('webrtc.heading')}</h1>
       <p class="hint">
-        Recursos em tempo real (chamadas P2P, compartilhamento de tela e canal de dados)
-        habilitados em <code>appshell.config.js</code>. Aplicações que não usam WebRTC mantêm essa
-        funcionalidade desligada por padrão.
+        ${this._i18n.t('webrtc.introPrefix')}<code>appshell.config.js</code>${this._i18n.t('webrtc.introSuffix')}
       </p>
 
       <section class="card" aria-labelledby="webrtc-cap-heading">
-        <h2 id="webrtc-cap-heading">Capacidades do navegador e configuração</h2>
+        <h2 id="webrtc-cap-heading">${this._i18n.t('webrtc.capabilitiesHeading')}</h2>
         <dl>
-          <dt>RTCPeerConnection:</dt>
+          <dt>${this._i18n.t('webrtc.peerConnectionLabel')}:</dt>
           <dd class=${webrtcService.isSupported() ? 'ok' : 'warn'}>
-            ${webrtcService.isSupported() ? 'Suportado' : 'Não suportado neste navegador'}
+            ${webrtcService.isSupported() ? this._i18n.t('webrtc.supported') : this._i18n.t('webrtc.peerUnsupported')}
           </dd>
 
-          <dt>Câmera &amp; Microfone (getUserMedia):</dt>
+          <dt>${this._i18n.t('webrtc.mediaLabel')}:</dt>
           <dd class=${webrtcService.isMediaSupported() ? 'ok' : 'warn'}>
-            ${webrtcService.isMediaSupported() ? 'Suportado' : 'Indisponível (requer HTTPS e permissão)'}
+            ${webrtcService.isMediaSupported() ? this._i18n.t('webrtc.supported') : this._i18n.t('webrtc.mediaUnavailable')}
           </dd>
 
-          <dt>Compartilhamento de tela:</dt>
+          <dt>${this._i18n.t('webrtc.screenShareLabel')}:</dt>
           <dd class=${webrtcService.isScreenShareSupported() ? 'ok' : 'warn'}>
-            ${webrtcService.isScreenShareSupported() ? 'Suportado' : 'Indisponível neste dispositivo'}
+            ${webrtcService.isScreenShareSupported() ? this._i18n.t('webrtc.supported') : this._i18n.t('webrtc.screenUnavailable')}
           </dd>
 
-          <dt>Canal de dados P2P (RTCDataChannel):</dt>
+          <dt>${this._i18n.t('webrtc.dataChannelLabel')}:</dt>
           <dd class=${webrtcService.isDataChannelSupported() ? 'ok' : 'warn'}>
-            ${webrtcService.isDataChannelSupported() ? 'Suportado' : 'Indisponível'}
+            ${webrtcService.isDataChannelSupported() ? this._i18n.t('webrtc.supported') : this._i18n.t('webrtc.unavailable')}
           </dd>
 
-          <dt>Servidores STUN / TURN:</dt>
+          <dt>${this._i18n.t('webrtc.stunTurnLabel')}:</dt>
           <dd><code>${iceList}</code></dd>
 
-          <dt>Servidor de sinalização padrão:</dt>
+          <dt>${this._i18n.t('webrtc.signalingLabel')}:</dt>
           <dd>
-            ${cfg?.signalingUrl ? html`<code>${cfg.signalingUrl}</code>` : 'Não definido (use Broadcast ou Convite Serverless)'}
-            ${signalingSource ? html` <span style="font-weight: normal; font-size: 0.8rem;">(origem: ${signalingSource})</span>` : ''}
+            ${cfg?.signalingUrl ? html`<code>${cfg.signalingUrl}</code>` : this._i18n.t('webrtc.signalingEmpty')}
+            ${signalingSource ? html` <span style="font-weight: normal; font-size: 0.8rem;">(${this._i18n.t('webrtc.sourcePrefix')}: ${signalingSource})</span>` : ''}
           </dd>
 
-          <dt>Tela ativa durante chamada:</dt>
-          <dd>${cfg?.keepAwakeDuringCall !== false ? 'Ativada automaticamente via Screen Wake Lock' : 'Desativada'}</dd>
+          <dt>${this._i18n.t('webrtc.keepAwakeLabel')}:</dt>
+          <dd>${cfg?.keepAwakeDuringCall !== false ? this._i18n.t('webrtc.keepAwakeOn') : this._i18n.t('webrtc.keepAwakeOff')}</dd>
 
           ${this._diag
             ? html`
-                <dt>Navegador detectado:</dt>
+                <dt>${this._i18n.t('webrtc.browserDetectedLabel')}:</dt>
                 <dd>${this._diag.browserName}</dd>
 
-                <dt>Modo de execução:</dt>
-                <dd>${this._diag.isPwaStandalone ? 'PWA Instalado (Standalone)' : 'Aba do navegador'}</dd>
+                <dt>${this._i18n.t('webrtc.execModeLabel')}:</dt>
+                <dd>${this._diag.isPwaStandalone ? this._i18n.t('webrtc.modePwaStandalone') : this._i18n.t('webrtc.modeBrowserTab')}</dd>
 
-                <dt>Contexto seguro (HTTPS):</dt>
+                <dt>${this._i18n.t('webrtc.secureContextLabel')}:</dt>
                 <dd class=${this._diag.isSecureContext ? 'ok' : 'warn'}>
                   ${this._diag.isSecureContext
-                    ? `Seguro (${this._diag.origin || this._diag.protocol || 'https:'})`
-                    : `Inseguro (${this._diag.origin || 'HTTP'}) — requer HTTPS ou localhost`}
+                    ? this._i18n.t('webrtc.secureYes', { origin: this._diag.origin || this._diag.protocol || 'https:' })
+                    : this._i18n.t('webrtc.secureNo', { origin: this._diag.origin || 'HTTP' })}
                 </dd>
               `
             : ''}
@@ -247,54 +247,49 @@ export class ConfigWebRtcView extends LitElement {
         ${this._diag?.isBrave && this._diag?.isPwaStandalone
           ? html`
               <div class="brave-callout" role="note">
-                <strong>Brave em modo aplicativo (PWA Standalone):</strong> a barra de endereços fica oculta nesta
-                janela. Caso o teste ICE retorne 0 candidatos ou somente <code>host</code>, pressione
-                <code>Ctrl + T</code> para abrir uma aba normal, acesse <code>brave://settings/privacy</code> e
-                ajuste <strong>Política de tratamento de IP WebRTC</strong> para
-                <strong>Default public and private interfaces</strong>. Antes, libere câmera e microfone clicando em
-                <em>Iniciar Teste de Câmera e Microfone</em>.
+                <strong>${this._i18n.t('webrtc.braveCalloutTitle')}</strong> ${this._i18n.t('webrtc.braveCalloutPart1')}<code>host</code>${this._i18n.t('webrtc.braveCalloutPart2')}<code>Ctrl + T</code>${this._i18n.t('webrtc.braveCalloutPart3')}<code>brave://settings/privacy</code>${this._i18n.t('webrtc.braveCalloutPart4')}<strong>${this._i18n.t('webrtc.braveCalloutPolicyName')}</strong>${this._i18n.t('webrtc.braveCalloutPart5')}<strong>${this._i18n.t('webrtc.braveCalloutPolicyValue')}</strong>${this._i18n.t('webrtc.braveCalloutPart6')}<em>${this._i18n.t('webrtc.braveCalloutEmAction')}</em>.
               </div>
             `
           : ''}
       </section>
 
       <section class="card" aria-labelledby="webrtc-prefs-heading">
-        <h2 id="webrtc-prefs-heading">Preferências de sinalização</h2>
+        <h2 id="webrtc-prefs-heading">${this._i18n.t('webrtc.prefsHeading')}</h2>
         <form @submit=${this._savePrefs}>
           <div class="field">
-            <label for="webrtc-pref-mode">Modo padrão de conexão</label>
+            <label for="webrtc-pref-mode">${this._i18n.t('webrtc.modeSelectLabel')}</label>
             <select
               id="webrtc-pref-mode"
               .value=${this._prefs.preferredSignalingMode}
               @change=${(e) => (this._prefs = { ...this._prefs, preferredSignalingMode: e.target.value })}
             >
-              <option value="broadcast">Abas do Navegador (BroadcastChannel)</option>
-              <option value="manual">Convite Serverless (Copiar/Colar Link/SDP)</option>
-              <option value="websocket">Servidor WebSocket (wss://)</option>
+              <option value="broadcast">${this._i18n.t('webrtc.modeBroadcast')}</option>
+              <option value="manual">${this._i18n.t('webrtc.modeManual')}</option>
+              <option value="websocket">${this._i18n.t('webrtc.modeWebsocket')}</option>
             </select>
           </div>
 
           <div class="field">
-            <label for="webrtc-pref-url">Sobrescrever URL WebSocket (opcional neste aparelho)</label>
+            <label for="webrtc-pref-url">${this._i18n.t('webrtc.wsOverrideLabel')}</label>
             <input
               id="webrtc-pref-url"
               type="url"
-              placeholder="wss://signal.exemplo.com/ws"
+              placeholder=${this._i18n.t('webrtc.wsOverridePlaceholder')}
               .value=${this._prefs.signalingUrlOverride || ''}
               @input=${(e) => (this._prefs = { ...this._prefs, signalingUrlOverride: e.target.value })}
             />
           </div>
 
           <div class="actions">
-            <md-outlined-button type="submit">Salvar preferências</md-outlined-button>
-            <md-text-button type="button" @click=${this._resetPrefs}>Restaurar padrão</md-text-button>
+            <md-outlined-button type="submit">${this._i18n.t('webrtc.savePrefs')}</md-outlined-button>
+            <md-text-button type="button" @click=${this._resetPrefs}>${this._i18n.t('common.restoreDefaults')}</md-text-button>
           </div>
         </form>
-        ${this._status ? html`<div class="status" role="status">${this._status}</div>` : ''}
+        ${this._statusKey ? html`<div class="status" role="status">${this._i18n.t(this._statusKey)}</div>` : ''}
       </section>
 
       <section class="card" aria-labelledby="webrtc-devices-heading">
-        <h2 id="webrtc-devices-heading">Teste de dispositivos e conectividade STUN/ICE</h2>
+        <h2 id="webrtc-devices-heading">${this._i18n.t('webrtc.devicesHeading')}</h2>
         <fzl-webrtc-device-check
           .iceServers=${iceList}
           .audioDeviceId=${this._prefs.audioDeviceId || ''}
@@ -305,28 +300,27 @@ export class ConfigWebRtcView extends LitElement {
       </section>
 
       <section class="card" aria-labelledby="webrtc-demos-heading">
-        <h2 id="webrtc-demos-heading">Testar ao vivo no Catálogo</h2>
+        <h2 id="webrtc-demos-heading">${this._i18n.t('webrtc.demosHeading')}</h2>
         <div class="links">
           <md-outlined-button href="#/componentes/webrtc-call">
-            Abrir Chamada Áudio/Vídeo &amp; Tela
+            ${this._i18n.t('webrtc.openCallDemo')}
           </md-outlined-button>
           <md-outlined-button href="#/componentes/webrtc-data-channel">
-            Abrir Canal de Dados &amp; Arquivos P2P
+            ${this._i18n.t('webrtc.openDataDemo')}
           </md-outlined-button>
         </div>
       </section>
 
       <section class="card" aria-labelledby="webrtc-tutorial-heading">
-        <h2 id="webrtc-tutorial-heading">Tutorial em Vídeo: Conectando Dois Aparelhos Diferentes</h2>
+        <h2 id="webrtc-tutorial-heading">${this._i18n.t('webrtc.tutorialHeading')}</h2>
         <p class="hint" style="margin-bottom: 12px;">
-          Passo a passo completo mostrando como duas pessoas em aparelhos distintos (notebook no
-          Wi-Fi e celular no 4G/5G) se comunicam via WebRTC com Convite Serverless ou Sala WebSocket.
+          ${this._i18n.t('webrtc.tutorialIntro')}
         </p>
         <video
           controls
           preload="metadata"
           style="width: 100%; border-radius: 10px; background: #0f172a; display: block;"
-          aria-label="Tutorial em vídeo: comunicação WebRTC entre dispositivos diferentes"
+          aria-label=${this._i18n.t('webrtc.tutorialAriaLabel')}
         >
           <source src="tutorials/webrtc-cross-device-tutorial.mp4" type="video/mp4" />
           <track
@@ -342,18 +336,18 @@ export class ConfigWebRtcView extends LitElement {
             srclang="en"
             label="English"
           />
-          Seu navegador não suporta reprodução de vídeo HTML5.
+          ${this._i18n.t('webrtc.tutorialUnsupported')}
         </video>
         <details style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);">
           <summary style="font-weight: 600; cursor: pointer;">
-            Abrir Transcrição &amp; Resumo Passo a Passo
+            ${this._i18n.t('webrtc.tutorialTranscriptSummary')}
           </summary>
           <ol style="margin: 10px 0 0; padding-left: 20px; font-size: 0.875rem; line-height: 1.55;">
-            <li><strong>Diagnóstico pré-chamada (<code>#/config/webrtc</code>):</strong> valide câmera, microfone, candidatos STUN/ICE e manutenção da tela ativa (Wake Lock).</li>
-            <li><strong>Convite Serverless — Etapa 1 (Anfitrião no Notebook):</strong> em <code>#/componentes/webrtc-call</code>, escolha <em>Convite Serverless</em>, clique em <em>Gerar Código de Convite</em>, copie e envie pelo WhatsApp/Telegram/e-mail.</li>
-            <li><strong>Convite Serverless — Etapa 2 (Convidado no Celular):</strong> cole o código recebido, toque em <em>Aceitar Convite &amp; Gerar Resposta</em> e envie a resposta de volta.</li>
-            <li><strong>Conexão P2P ao Vivo — Etapa 3:</strong> o anfitrião cola a resposta em Step 3 e clica em <em>Conectar P2P</em>. Áudio, vídeo, compartilhamento de tela e arquivos fluem criptografados (DTLS/SRTP).</li>
-            <li><strong>Modo Automático WebSocket (<code>wss://</code>):</strong> informe o servidor de sinalização, digite a mesma sala nos dois aparelhos e clique em <em>Entrar na Sala</em>.</li>
+            <li><strong>${this._i18n.t('webrtc.tutorialStep1Title')} (<code>#/config/webrtc</code>):</strong> ${this._i18n.t('webrtc.tutorialStep1Body')}</li>
+            <li><strong>${this._i18n.t('webrtc.tutorialStep2Title')}</strong> (<code>#/componentes/webrtc-call</code>) — ${this._i18n.t('webrtc.tutorialStep2Body')}</li>
+            <li><strong>${this._i18n.t('webrtc.tutorialStep3Title')}</strong> ${this._i18n.t('webrtc.tutorialStep3Body')}</li>
+            <li><strong>${this._i18n.t('webrtc.tutorialStep4Title')}</strong> ${this._i18n.t('webrtc.tutorialStep4Body')}</li>
+            <li><strong>${this._i18n.t('webrtc.tutorialStep5Title')} (<code>wss://</code>):</strong> ${this._i18n.t('webrtc.tutorialStep5Body')}</li>
           </ol>
         </details>
       </section>

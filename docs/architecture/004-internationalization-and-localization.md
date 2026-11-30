@@ -1,7 +1,7 @@
 # ADR-004: Internationalization (i18n) & Localization (l10n) Architecture
 
-- **Status:** Proposed
-- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Date:** 2026-10-29 (Updated: 2026-11-30)
 
 ---
 
@@ -135,16 +135,17 @@ Following the existing architecture of `accessibility-service.js` and `auth-serv
   3. Dispatches `SHELL_EVENTS.LOCALE_CHANGED` via `shellEvents`.
   4. Dispatches global window event `fzl:locale-change` for standalone custom elements.
   5. Saves to `storageKey('i18n:locale')`.
+  6. Notifies every subscribed view/widget via `I18nController` (in `appshell-lit`) or `FzlLocaleController` (in `@fzl/webcomponents-lit` backed by `@fzl/core` DOM locale/direction resolution).
 
-### 2.3 Modular Translation Catalogs (Dynamic Import)
-Translations are organized in modular JSON/ESM catalogs:
+### 2.3 Modular Translation Catalogs & App Overrides
+Translations are organized in modular ESM catalogs:
 ```text
 appshell-lit/src/locales/
 ├── pt-BR.js
 ├── en-US.js
 └── es-ES.js
 ```
-The active locale dictionary is dynamically imported on demand (`import('./locales/${locale}.js')`), ensuring zero penalty on initial page load for unused languages.
+Consumer applications extend base catalogs cleanly at runtime or via `createAppShell({ i18n: { catalogs } })` and `i18nService.registerCatalogs(...)` (using deep-merge so shell keys are preserved). Drawer sections and routes accept `labelKey` / `titleKey` or translation callbacks `({ t }) => ...`. Catalog key and `{placeholder}` parity across `pt-BR`, `en-US`, and `es-ES` is enforced by `npm run i18n:check` (`scripts/check-i18n.mjs`).
 
 ### 2.4 Interpolation & Pluralization Helper (`t()`)
 A lightweight, fast formatting function handles interpolation and pluralization without bulky dependencies:
@@ -152,8 +153,8 @@ A lightweight, fast formatting function handles interpolation and pluralization 
 // Variable interpolation
 t('auth.welcome', { name: 'Wagner' }); // "Bem-vindo, Wagner!"
 
-// Pluralization via Intl.PluralRules
-t('notifications.unread', { count: 3 }); // "Você tem 3 novas notificações"
+// Pluralization via Intl.PluralRules (with optional 'zero' override)
+t('notifications.unreadPlural', { count: 3 }); // "3 notificações não lidas"
 ```
 
 ---

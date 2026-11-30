@@ -18,6 +18,8 @@ import './user-profile-view.js'
 import './not-found-view.js'
 import { resolveRouteCrumbs } from './app-crumb.js'
 import { announce, focusElement, setDocumentTitle } from '../a11y/index.js'
+import { i18nService } from '../services/i18n-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 import { analyticsService } from '../services/analytics-service.js'
 import { authService } from '../services/auth-service.js'
 import { accessibilityService } from '../services/accessibility-service.js'
@@ -45,25 +47,25 @@ import {
   navigateToSignup,
 } from '../router.js'
 
-/** Título da aba (WCAG 2.4.2) de cada rota do shell; as rotas do app
- *  trazem o seu em route.title. Home fica só com o título do app. */
-const SHELL_ROUTE_TITLES = {
-  'conta-entrar': 'Entrar',
-  'conta-cadastro': 'Criar conta',
-  'conta-esqueci-senha': 'Esqueci minha senha',
-  'conta-redefinir-senha': 'Criar nova senha',
-  'conta-alterar-senha': 'Alterar senha',
-  conta: 'Minha conta',
-  'config-backend': 'Backend',
-  'config-acessibilidade': 'Acessibilidade',
-  'config-tela': 'Tela ativa',
-  'config-webrtc': 'WebRTC (Áudio, Vídeo & P2P)',
-  'config-privacidade': 'Privacidade',
-  'config-notificacoes': 'Notificações',
-  'config-web-push': 'Web Push',
-  'config-idioma': 'Idioma',
-  'config-organizacao': 'Organização',
-  [NOT_FOUND]: 'Página não encontrada',
+/** Chaves i18n de título da aba (WCAG 2.4.2) para cada rota do shell;
+ *  as rotas do app trazem o seu em route.title / route.titleKey. */
+const SHELL_ROUTE_TITLE_KEYS = {
+  'conta-entrar': 'routes.signin',
+  'conta-cadastro': 'routes.signup',
+  'conta-esqueci-senha': 'routes.forgot',
+  'conta-redefinir-senha': 'routes.reset',
+  'conta-alterar-senha': 'routes.change',
+  conta: 'routes.account',
+  'config-backend': 'routes.backend',
+  'config-acessibilidade': 'routes.a11y',
+  'config-tela': 'routes.wakeLock',
+  'config-webrtc': 'routes.webrtc',
+  'config-privacidade': 'routes.privacy',
+  'config-notificacoes': 'routes.notifications',
+  'config-web-push': 'routes.webPush',
+  'config-idioma': 'routes.language',
+  'config-organizacao': 'routes.organization',
+  [NOT_FOUND]: 'routes.notFound',
 }
 
 export class AppShell extends LitElement {
@@ -210,6 +212,7 @@ export class AppShell extends LitElement {
     this._user = null
     this._consent = null
     this._orgConfig = organizationService.getConfig()
+    this._i18n = new I18nController(this)
     this._swRegistration = null
     this._updateSW = registerSW({
       onNeedRefresh: () => {
@@ -269,6 +272,9 @@ export class AppShell extends LitElement {
     )
     this._unsubscribeAuth = authService.subscribe((user) => (this._user = user))
     this._unsubscribeOrg = organizationService.subscribe((cfg) => (this._orgConfig = cfg))
+    this._unsubscribeI18nTitle = i18nService.subscribe(() => {
+      setDocumentTitle(this._routeTitle(this._route), this.title)
+    })
 
     // Android PWAs são normalmente retomadas da memória em vez de
     // reiniciadas, então a checagem de atualização do próprio navegador
@@ -293,6 +299,7 @@ export class AppShell extends LitElement {
     this._unsubscribeAuth?.()
     this._unsubscribeConsent?.()
     this._unsubscribeOrg?.()
+    this._unsubscribeI18nTitle?.()
     document.removeEventListener('visibilitychange', this._onVisibilityChange)
     window.removeEventListener('appinstalled', this._onAppInstalled)
   }
@@ -330,9 +337,17 @@ export class AppShell extends LitElement {
 
   _routeTitle(route) {
     const appRoute = this.routes.find((r) => r.name === route.name)
-    if (!appRoute) return SHELL_ROUTE_TITLES[route.name] ?? ''
+    if (!appRoute) {
+      const key = SHELL_ROUTE_TITLE_KEYS[route.name]
+      return key ? i18nService.t(key) : ''
+    }
+    if (appRoute.titleKey) {
+      return i18nService.t(appRoute.titleKey)
+    }
     const { title } = appRoute
-    return typeof title === 'function' ? title({ params: route.params, query: route.query }) : title
+    return typeof title === 'function'
+      ? title({ params: route.params, query: route.query, t: (k, p) => i18nService.t(k, p) })
+      : title
   }
 
   _focusMain() {
@@ -375,7 +390,7 @@ export class AppShell extends LitElement {
           e.preventDefault()
           this._focusMain()
         }}
-        >Ir para o conteúdo</a
+        >${this._i18n.t('shell.skipToContent')}</a
       >
 
       <app-header
@@ -402,24 +417,24 @@ export class AppShell extends LitElement {
           ${this.drawer.sections.map((section) => this._renderDrawerSection(section))}
           ${this.drawer.shellSections.conta
             ? html`
-                <nav-accordion label="Conta">
+                <nav-accordion label=${this._i18n.t('nav.accountDrawer')}>
                   <md-list>${this._renderAccountItems()}</md-list>
                 </nav-accordion>
               `
             : ''}
           ${this.drawer.shellSections.config
             ? html`
-                <nav-accordion label="Config">
+                <nav-accordion label=${this._i18n.t('nav.configDrawer')}>
                   ${typeof this.drawer.configHeader === 'function' ? this.drawer.configHeader(this) : ''}
                   <md-list>
                     ${typeof this.drawer.configItems === 'function' ? this.drawer.configItems(this) : ''}
                     <md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToConfigBackend)}>
                       <md-icon slot="start">dns</md-icon>
-                      Backend
+                      ${this._i18n.t('nav.backendDrawer')}
                     </md-list-item>
                     <md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToConfigLanguage)}>
                       <md-icon slot="start">language</md-icon>
-                      Idioma
+                      ${this._i18n.t('nav.languageDrawer')}
                     </md-list-item>
                     ${organizationService.isConfigured()
                       ? html`
@@ -428,7 +443,7 @@ export class AppShell extends LitElement {
                             @click=${() => this._selectDrawerItem(navigateToConfigOrganization)}
                           >
                             <md-icon slot="start">corporate_fare</md-icon>
-                            Organização
+                            ${this._i18n.t('nav.organization')}
                           </md-list-item>
                         `
                       : ''}
@@ -439,7 +454,7 @@ export class AppShell extends LitElement {
                             @click=${() => this._selectDrawerItem(navigateToConfigAccessibility)}
                           >
                             <md-icon slot="start">accessibility_new</md-icon>
-                            Acessibilidade
+                            ${this._i18n.t('nav.accessibility')}
                           </md-list-item>
                         `
                       : ''}
@@ -450,7 +465,7 @@ export class AppShell extends LitElement {
                             @click=${() => this._selectDrawerItem(navigateToConfigWakeLock)}
                           >
                             <md-icon slot="start">screen_lock_portrait</md-icon>
-                            Tela ativa
+                            ${this._i18n.t('nav.wakeLockDrawer')}
                           </md-list-item>
                         `
                       : ''}
@@ -461,7 +476,7 @@ export class AppShell extends LitElement {
                             @click=${() => this._selectDrawerItem(navigateToConfigWebRtc)}
                           >
                             <md-icon slot="start">video_call</md-icon>
-                            WebRTC & Chamadas
+                            ${this._i18n.t('nav.webrtcDrawerShort')}
                           </md-list-item>
                         `
                       : ''}
@@ -472,7 +487,7 @@ export class AppShell extends LitElement {
                             @click=${() => this._selectDrawerItem(navigateToConfigNotifications)}
                           >
                             <md-icon slot="start">notifications_active</md-icon>
-                            Notificações
+                            ${this._i18n.t('nav.notifications')}
                           </md-list-item>
                         `
                       : ''}
@@ -481,13 +496,13 @@ export class AppShell extends LitElement {
                       @click=${() => this._selectDrawerItem(navigateToConfigWebPush)}
                     >
                       <md-icon slot="start">send_to_mobile</md-icon>
-                      Web Push
+                      ${this._i18n.t('nav.webPush')}
                     </md-list-item>
                     ${this._asksConsent()
                       ? html`
                           <md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToConfigPrivacy)}>
                             <md-icon slot="start">privacy_tip</md-icon>
-                            Privacidade
+                            ${this._i18n.t('nav.privacyDrawer')}
                           </md-list-item>
                         `
                       : ''}
@@ -497,7 +512,7 @@ export class AppShell extends LitElement {
             : ''}
           ${this._isShareEnabled()
             ? html`
-                <nav-accordion label=${this.share?.title || 'Compartilhar este app'}>
+                <nav-accordion label=${this.share?.title && this.share.title !== 'Compartilhar este app' ? this.share.title : this._i18n.t('nav.shareDefaultTitle')}>
                   <md-list>${this._renderShareItems()}</md-list>
                 </nav-accordion>
               `
@@ -521,35 +536,46 @@ export class AppShell extends LitElement {
       ${this._updateAvailable
         ? html`
             <div class="update-toast" role="status">
-              <span>Uma nova versão está disponível.</span>
-              <md-text-button @click=${() => this._updateSW(true)}>Atualizar</md-text-button>
+              <span>${this._i18n.t('shell.pwaUpdateMessage')}</span>
+              <md-text-button @click=${() => this._updateSW(true)}>${this._i18n.t('shell.pwaUpdateAction')}</md-text-button>
             </div>
           `
         : ''}
     `
   }
 
-  /** Uma seção do drawer é { id, label } + ou items: [{ label,
+  /** Uma seção do drawer é { id, label | labelKey } + ou items: [{ label | labelKey,
    *  icon?, href, visible(user)? }] (lista simples) ou render: () => html``
    *  (conteúdo livre, para uma árvore de navegação própria do domínio). */
   _renderDrawerSection(section) {
+    const t = (k, p) => this._i18n.t(k, p)
+    const sectionLabel = section.labelKey
+      ? t(section.labelKey)
+      : typeof section.label === 'function'
+        ? section.label({ t })
+        : section.label
     if (section.render) {
       return html`
-        <nav-accordion label=${section.label}>${section.render()}</nav-accordion>
+        <nav-accordion label=${sectionLabel}>${section.render({ t })}</nav-accordion>
       `
     }
     const items = section.items.filter((item) => !item.visible || item.visible(this._user))
     return html`
-      <nav-accordion label=${section.label}>
+      <nav-accordion label=${sectionLabel}>
         <md-list>
-          ${items.map(
-            (item) => html`
+          ${items.map((item) => {
+            const itemLabel = item.labelKey
+              ? t(item.labelKey)
+              : typeof item.label === 'function'
+                ? item.label({ t })
+                : item.label
+            return html`
               <md-list-item type="link" href=${item.href} @click=${() => (this._drawerOpen = false)}>
                 ${item.icon ? html`<md-icon slot="start">${item.icon}</md-icon>` : ''}
-                ${item.label}
+                ${itemLabel}
               </md-list-item>
-            `,
-          )}
+            `
+          })}
         </md-list>
       </nav-accordion>
     `
@@ -569,24 +595,24 @@ export class AppShell extends LitElement {
           ${this._user.avatarUrl
             ? html`<img slot="start" src=${this._user.avatarUrl} style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;" alt="" />`
             : html`<md-icon slot="start">account_circle</md-icon>`}
-          <div slot="headline">Minha conta</div>
+          <div slot="headline">${this._i18n.t('nav.accountMenuItem')}</div>
           <div slot="supporting-text">${this._user.email}</div>
         </md-list-item>
         <md-list-item type="button" @click=${() => this._selectDrawerItem(() => authService.signOut())}>
           <md-icon slot="start">logout</md-icon>
-          Sair
+          ${this._i18n.t('auth.logout')}
         </md-list-item>
       `
     }
     return html`
       <md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToLogin)}>
         <md-icon slot="start">login</md-icon>
-        Entrar
+        ${this._i18n.t('auth.login')}
       </md-list-item>
       ${authService.supports('signUp')
         ? html`<md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToSignup)}>
             <md-icon slot="start">person_add</md-icon>
-            Criar conta
+            ${this._i18n.t('auth.signUp')}
           </md-list-item>`
         : ''}
     `
@@ -611,7 +637,7 @@ export class AppShell extends LitElement {
         navigator.clipboard
           .writeText(url)
           .then(() => {
-            announce('Link copiado para a área de transferência')
+            announce(this._i18n.t('shell.copySuccessAnnouncement'))
             this._copied = true
             this.requestUpdate()
             setTimeout(() => {
@@ -706,21 +732,21 @@ export class AppShell extends LitElement {
   _shareLabel(network) {
     switch (network) {
       case 'whatsapp':
-        return 'WhatsApp'
+        return this._i18n.t('shell.shareWhatsapp')
       case 'telegram':
-        return 'Telegram'
+        return this._i18n.t('shell.shareTelegram')
       case 'facebook':
-        return 'Facebook'
+        return this._i18n.t('shell.shareFacebook')
       case 'x':
-        return 'X (Twitter)'
+        return this._i18n.t('shell.shareX')
       case 'linkedin':
-        return 'LinkedIn'
+        return this._i18n.t('shell.shareLinkedin')
       case 'copy':
-        return this._copied ? 'Link copiado!' : 'Copiar link'
+        return this._copied ? this._i18n.t('shell.shareCopied') : this._i18n.t('shell.shareCopy')
       case 'native':
-        return 'Mais opções...'
+        return this._i18n.t('shell.shareNativeMore')
       case 'email':
-        return 'E-mail'
+        return this._i18n.t('shell.shareEmail')
       default:
         return network
     }

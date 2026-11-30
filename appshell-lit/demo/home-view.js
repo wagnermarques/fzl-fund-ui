@@ -1,12 +1,17 @@
 import { LitElement, html, css } from 'lit'
 import '@fzl/webcomponents-lit/button'
 import { backendService } from '../src/services/backend-service.js'
+import { I18nController } from '../src/services/i18n-controller.js'
 
 /** Página inicial do app de demonstração deste próprio repositório: explica
  *  o propósito do appshell e resume os parâmetros de configuração atuais
  *  (lidos das variáveis de ambiente). Não faz parte do shell — é o exemplo
  *  de "home" que um app consumidor passa via createAppShell({ home }). */
 export class HomeView extends LitElement {
+  constructor() {
+    super()
+    this._i18n = new I18nController(this)
+  }
   static styles = css`
     :host {
       display: block;
@@ -76,52 +81,42 @@ export class HomeView extends LitElement {
   render() {
     const api = backendService.list().find((b) => b.name === 'api')
     const baseUrl = api?.url ?? ''
+    const t = (k, p) => this._i18n.t(k, p)
     return html`
-      <h1>Fund Appshell</h1>
-      <p class="subtitle">Casca de aplicação de referência da família fzlbpms-funds</p>
+      <h1>${t('demo.home.title')}</h1>
+      <p class="subtitle">${t('demo.home.subtitle')}</p>
 
       <p>
-        Este projeto não é um aplicativo de negócio — é um <strong>appshell</strong>: uma base
-        comum, já pronta e testada, para começar rapidamente qualquer novo projeto da família
-        <strong>fzlbpms-funds</strong> sem precisar decidir de novo a stack, a navegação, o tema
-        ou a configuração de acesso ao backend.
+        ${t('demo.home.introPrefix')}<strong>appshell</strong>${t('demo.home.introMid')}<strong>fzlbpms-funds</strong>${t('demo.home.introSuffix')}
       </p>
 
       <p>
-        É construído com <strong>Web Components</strong> (<a href="https://lit.dev" target="_blank" rel="noopener">Lit</a>
-        + <a href="https://github.com/material-components/material-web" target="_blank" rel="noopener">Material Web</a>,
-        Material&nbsp;3), empacotado com <a href="https://vitejs.dev" target="_blank" rel="noopener">Vite</a>, e
-        instalável como <strong>PWA</strong> — funciona offline depois do primeiro carregamento e
-        pode ser adicionado à tela inicial do celular ou do desktop.
+        ${t('demo.home.stackPrefix')}<strong>${t('demo.home.stackWebComponents')}</strong> (<a href="https://lit.dev" target="_blank" rel="noopener">Lit</a>
+        + <a href="https://github.com/material-components/material-web" target="_blank" rel="noopener">Material Web</a>${t('demo.home.stackEmpacotado')}<a href="https://vitejs.dev" target="_blank" rel="noopener">Vite</a>${t('demo.home.stackInstallable')}<strong>PWA</strong>${t('demo.home.stackSuffix')}
       </p>
 
-      <h2>Parâmetros de configuração</h2>
+      <h2>${t('demo.home.configHeading')}</h2>
       <p>
-        A configuração deste appshell fica em um lugar só, o <code>appshell.config.js</code>;
-        cada ambiente sobrescreve o que precisa por variáveis <code>VITE_APPSHELL_*</code>
-        (veja <code>.env.example</code>). A tela em <em>Config → Backend</em> mostra os
-        endereços e se cada backend está respondendo — só leitura, de propósito.
+        ${t('demo.home.configPrefix')}<code>appshell.config.js</code>${t('demo.home.configMid1')}<code>VITE_APPSHELL_*</code>${t('demo.home.configSee')}<code>.env.example</code>${t('demo.home.configMid2')}<em>${t('demo.home.configScreen')}</em>${t('demo.home.configMid3')}
       </p>
 
       <div class="config-card">
         <dl>
-          <dt>Backend "api" — endereço</dt>
+          <dt>${t('demo.home.backendAddrLabel')}</dt>
           <dd class=${baseUrl ? '' : 'unset'}>
-            ${baseUrl || 'não definido — configure VITE_APPSHELL_BACKENDS_API_URL em .env.local'}
+            ${baseUrl || t('demo.home.backendUnset')}
           </dd>
         </dl>
-        <a href="#/config/backend">Ver em Config → Backend</a>
+        <a href="#/config/backend">${t('demo.home.backendViewLink')}</a>
       </div>
 
-      <h2>Componentes do monorepo</h2>
+      <h2>${t('demo.home.componentsHeading')}</h2>
       <p>
-        Os componentes genéricos vêm de <code>@fzl/webcomponents-lit</code>, no mesmo
-        monorepo (<code>fzl-fund-ui</code>). Este botão é o primeiro deles:
+        ${t('demo.home.compPrefix')}<code>@fzl/webcomponents-lit</code>${t('demo.home.compMid')}<code>fzl-fund-ui</code>${t('demo.home.compSuffix')}
       </p>
       <fzl-lit-button variant="primary">fzl-lit-button</fzl-lit-button>
       <p>
-        A documentação viva de cada componente — funcionando, com controles, código e
-        especificação — fica em <a href="#/componentes">Componentes</a>.
+        ${t('demo.home.compDocsPrefix')}<a href="#/componentes">${t('demo.home.compDocsLink')}</a>${t('demo.home.compDocsSuffix')}
       </p>
     `
   }

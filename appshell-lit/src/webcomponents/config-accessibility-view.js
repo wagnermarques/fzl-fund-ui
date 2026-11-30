@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { FONTS, THEMES } from '../a11y/config.js'
 import { accessibilityService } from '../services/accessibility-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Config > Acessibilidade — tema (inclusive alto contraste), fonte e
  *  tamanho do texto. Só oferece o que o app habilitou no appshell.config.js;
@@ -74,6 +75,7 @@ export class ConfigAccessibilityView extends LitElement {
   constructor() {
     super()
     this._prefs = accessibilityService.get()
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -110,25 +112,41 @@ export class ConfigAccessibilityView extends LitElement {
 
   render() {
     const { config } = accessibilityService
-    const themes = [{ value: 'system', label: 'Sistema' }, ...config.themes.map((id) => ({ value: id, label: THEMES[id].label }))]
-    const fonts = [{ value: 'system', label: 'Fonte do sistema' }, ...config.fonts.map((id) => ({ value: id, label: FONTS[id].label }))]
+    const translateTheme = (id) => {
+      const key = `a11y.themes.${id}`
+      const translated = this._i18n.t(key)
+      return translated === key ? THEMES[id].label : translated
+    }
+    const translateFont = (id) => {
+      const key = `a11y.fonts.${id}`
+      const translated = this._i18n.t(key)
+      return translated === key ? FONTS[id].label : translated
+    }
+    const themes = [
+      { value: 'system', label: this._i18n.t('a11y.systemTheme') },
+      ...config.themes.map((id) => ({ value: id, label: translateTheme(id) })),
+    ]
+    const fonts = [
+      { value: 'system', label: this._i18n.t('a11y.systemFont') },
+      ...config.fonts.map((id) => ({ value: id, label: translateFont(id) })),
+    ]
     const sizes = config.textScales.map((s) => ({ value: s, label: `${Math.round(s * 100)}%` }))
 
     return html`
-      <h1>Acessibilidade</h1>
-      <p class="hint">As escolhas valem na hora, em todo o app, e ficam salvas neste aparelho.</p>
+      <h1>${this._i18n.t('a11y.heading')}</h1>
+      <p class="hint">${this._i18n.t('a11y.intro')}</p>
 
       ${this._group(
         'theme',
-        'Tema',
-        'Os temas de alto contraste têm contraste de pelo menos 7:1 entre texto e fundo. "Sistema" segue o modo claro/escuro e o contraste configurados no seu aparelho.',
+        this._i18n.t('a11y.themeLegend'),
+        this._i18n.t('a11y.themeHint'),
         themes,
       )}
       ${fonts.length > 1
         ? this._group(
             'font',
-            'Fonte',
-            'Atkinson Hyperlegible foi desenhada para leitores com baixa visão. OpenDyslexic é preferida por parte das pessoas com dislexia.',
+            this._i18n.t('a11y.fontLegend'),
+            this._i18n.t('a11y.fontHint'),
             fonts,
             { fontPreview: true },
           )
@@ -136,7 +154,7 @@ export class ConfigAccessibilityView extends LitElement {
       ${sizes.length > 1
         ? html`
             <fieldset>
-              <legend>Tamanho do texto</legend>
+              <legend>${this._i18n.t('a11y.textScaleLegend')}</legend>
               <div class="sizes">
                 ${sizes.map(
                   ({ value, label }) => html`
@@ -156,12 +174,9 @@ export class ConfigAccessibilityView extends LitElement {
           `
         : ''}
 
-      <p class="sample">
-        Luís argüia à Júlia que «brações, fé, chá, óxido, pôr, zângão» eram palavras do português.
-        Il1 O0 rn m — 0123456789.
-      </p>
+      <p class="sample">${this._i18n.t('a11y.previewSample')}</p>
 
-      <md-outlined-button @click=${() => accessibilityService.reset()}>Restaurar padrões</md-outlined-button>
+      <md-outlined-button @click=${() => accessibilityService.reset()}>${this._i18n.t('a11y.resetButton')}</md-outlined-button>
     `
   }
 }

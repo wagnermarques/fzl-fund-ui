@@ -45,3 +45,10 @@ export {
   type FzlQueryPredicate,
   type FzlQueryResults,
 } from './store';
+
+export {
+  type FzlLocaleDictionary,
+  resolveElementLocale,
+  resolveElementDirection,
+  lookupLocalizedString,
+} from './locale';

@@ -1,9 +1,18 @@
 import { LitElement, html, css } from 'lit'
 import { NOT_FOUND } from '../router.js'
+import { i18nService } from '../services/i18n-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 export function parseFzlCrumbItems(items, pathStr) {
   if (Array.isArray(items) && items.length > 0) {
-    return items.map((it) => (typeof it === 'string' ? { label: it } : it))
+    return items.map((it) => {
+      if (typeof it === 'string') return { label: it }
+      if (it && it.labelKey) {
+        const { labelKey, labelParams, ...rest } = it
+        return { ...rest, label: i18nService.t(labelKey, labelParams) }
+      }
+      return it
+    })
   }
   const raw = typeof items === 'string' && items.trim() ? items.trim() : (pathStr ?? '').trim()
   if (!raw) return []
@@ -12,7 +21,13 @@ export function parseFzlCrumbItems(items, pathStr) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed)) {
         return parsed.map((it) =>
-          typeof it === 'string' ? { label: it } : { label: String(it.label ?? ''), href: it.href, id: it.id },
+          typeof it === 'string'
+            ? { label: it }
+            : {
+                label: it.labelKey ? i18nService.t(it.labelKey, it.labelParams) : String(it.label ?? ''),
+                href: it.href,
+                id: it.id,
+              },
         )
       }
     } catch {
@@ -193,9 +208,10 @@ export class FzlLitCrumb extends LitElement {
     this.separator = '›'
     this.showBack = true
     this.backDisabled = false
-    this.backLabel = 'Voltar'
+    this.backLabel = ''
     this.backHref = ''
-    this.ariaLabel = 'Navegação estrutural'
+    this.ariaLabel = ''
+    this._i18n = new I18nController(this)
   }
 
   _resolvedItems() {
@@ -244,9 +260,11 @@ export class FzlLitCrumb extends LitElement {
   render() {
     const list = this._resolvedItems()
     const lastIdx = list.length - 1
+    const effectiveAriaLabel = this.ariaLabel || this._i18n.t('crumb.ariaLabel')
+    const effectiveBackLabel = this.backLabel || this._i18n.t('crumb.back')
 
     return html`
-      <nav part="nav" aria-label=${this.ariaLabel || 'Navegação estrutural'}>
+      <nav part="nav" dir=${this._i18n.dir} aria-label=${effectiveAriaLabel}>
         ${this.showBack
           ? html`
               <button
@@ -254,13 +272,13 @@ export class FzlLitCrumb extends LitElement {
                 type="button"
                 class="back-btn"
                 ?disabled=${this.backDisabled}
-                aria-label=${this.backLabel}
+                aria-label=${effectiveBackLabel}
                 @click=${this._handleBack}
               >
                 <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
                 </svg>
-                <span>${this.backLabel}</span>
+                <span>${effectiveBackLabel}</span>
               </button>
             `
           : ''}
@@ -290,32 +308,42 @@ export class FzlLitCrumb extends LitElement {
   }
 }
 
-const SHELL_ROUTE_CRUMBS = {
-  home: [{ label: 'Início', href: '#/' }],
-  conta: [{ label: 'Início', href: '#/' }, { label: 'Conta' }, { label: 'Minha conta' }],
-  'conta-entrar': [{ label: 'Início', href: '#/' }, { label: 'Conta' }, { label: 'Entrar' }],
-  'conta-cadastro': [{ label: 'Início', href: '#/' }, { label: 'Conta' }, { label: 'Criar conta' }],
+const SHELL_ROUTE_CRUMB_KEYS = {
+  home: [{ labelKey: 'crumb.home', href: '#/' }],
+  conta: [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.account' }, { labelKey: 'routes.account' }],
+  'conta-entrar': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.account' }, { labelKey: 'routes.signin' }],
+  'conta-cadastro': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.account' }, { labelKey: 'routes.signup' }],
   'conta-esqueci-senha': [
-    { label: 'Início', href: '#/' },
-    { label: 'Conta' },
-    { label: 'Entrar', href: '#/conta/entrar' },
-    { label: 'Esqueci minha senha' },
+    { labelKey: 'crumb.home', href: '#/' },
+    { labelKey: 'crumb.account' },
+    { labelKey: 'routes.signin', href: '#/conta/entrar' },
+    { labelKey: 'routes.forgot' },
   ],
-  'conta-redefinir-senha': [{ label: 'Início', href: '#/' }, { label: 'Conta' }, { label: 'Criar nova senha' }],
+  'conta-redefinir-senha': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.account' }, { labelKey: 'routes.reset' }],
   'conta-alterar-senha': [
-    { label: 'Início', href: '#/' },
-    { label: 'Conta', href: '#/conta' },
-    { label: 'Alterar senha' },
+    { labelKey: 'crumb.home', href: '#/' },
+    { labelKey: 'crumb.account', href: '#/conta' },
+    { labelKey: 'routes.change' },
   ],
-  'config-backend': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Backend' }],
-  'config-acessibilidade': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Acessibilidade' }],
-  'config-tela': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Tela ativa' }],
-  'config-webrtc': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Áudio, Vídeo & WebRTC' }],
-  'config-privacidade': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Privacidade' }],
-  'config-notificacoes': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Notificações' }],
-  'config-web-push': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Web Push' }],
-  'config-idioma': [{ label: 'Início', href: '#/' }, { label: 'Config' }, { label: 'Idioma' }],
-  [NOT_FOUND]: [{ label: 'Início', href: '#/' }, { label: 'Página não encontrada' }],
+  'config-backend': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.backend' }],
+  'config-acessibilidade': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.a11y' }],
+  'config-tela': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.wakeLock' }],
+  'config-webrtc': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'nav.webrtcDrawer' }],
+  'config-privacidade': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.privacy' }],
+  'config-notificacoes': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.notifications' }],
+  'config-web-push': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.webPush' }],
+  'config-idioma': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.language' }],
+  'config-organizacao': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.organization' }],
+  [NOT_FOUND]: [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.notFound' }],
+}
+
+function resolveShellCrumbEntries(routeName) {
+  const entries = SHELL_ROUTE_CRUMB_KEYS[routeName] ?? SHELL_ROUTE_CRUMB_KEYS[NOT_FOUND]
+  return entries.map((entry) =>
+    entry.href !== undefined
+      ? { label: i18nService.t(entry.labelKey), href: entry.href }
+      : { label: i18nService.t(entry.labelKey) },
+  )
 }
 
 /**
@@ -327,34 +355,38 @@ const SHELL_ROUTE_CRUMBS = {
  */
 export function resolveRouteCrumbs(route, appRoutes = []) {
   if (!route || !route.name) {
-    return SHELL_ROUTE_CRUMBS.home
+    return resolveShellCrumbEntries('home')
   }
+
+  const translate = (k, p) => i18nService.t(k, p)
+  const homeCrumb = { label: i18nService.t('crumb.home'), href: '#/' }
 
   const appRoute = appRoutes.find((r) => r.name === route.name)
   if (appRoute) {
     if (appRoute.crumb) {
       const raw =
         typeof appRoute.crumb === 'function'
-          ? appRoute.crumb({ params: route.params, query: route.query, segments: route.segments })
+          ? appRoute.crumb({ params: route.params, query: route.query, segments: route.segments, t: translate })
           : appRoute.crumb
       const items = parseFzlCrumbItems(raw)
       if (items.length > 0) {
         const first = items[0].label.toLowerCase()
         if (first !== 'início' && first !== 'inicio' && first !== 'home') {
-          return [{ label: 'Início', href: '#/' }, ...items]
+          return [homeCrumb, ...items]
         }
         return items
       }
     }
 
-    const rawTitle =
-      typeof appRoute.title === 'function'
-        ? appRoute.title({ params: route.params, query: route.query })
+    const rawTitle = appRoute.titleKey
+      ? i18nService.t(appRoute.titleKey)
+      : typeof appRoute.title === 'function'
+        ? appRoute.title({ params: route.params, query: route.query, t: translate })
         : appRoute.title || route.name
-    return [{ label: 'Início', href: '#/' }, { label: String(rawTitle) }]
+    return [homeCrumb, { label: String(rawTitle) }]
   }
 
-  return SHELL_ROUTE_CRUMBS[route.name] ?? SHELL_ROUTE_CRUMBS[NOT_FOUND]
+  return resolveShellCrumbEntries(route.name)
 }
 
 export class AppCrumb extends FzlLitCrumb {}

@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { authService } from '../services/auth-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 import { navigateToAccount, navigateToLogin } from '../router.js'
 import './user-notifications.js'
 
@@ -85,6 +86,7 @@ export class UserStatus extends LitElement {
   constructor() {
     super()
     this._user = null
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -112,7 +114,7 @@ export class UserStatus extends LitElement {
       return html`
         <md-text-button @click=${navigateToLogin}>
           <md-icon slot="icon">login</md-icon>
-          Entrar
+          ${this._i18n.t('auth.login')}
         </md-text-button>
       `
     }
@@ -121,7 +123,7 @@ export class UserStatus extends LitElement {
       <user-notifications></user-notifications>
       <md-icon-button
         id="anchor"
-        aria-label=${`Conta de ${this._user.name}`}
+        aria-label=${this._i18n.t('auth.accountOf', { name: this._user.name })}
         title=${this._user.name}
         @click=${this._toggleMenu}
       >
@@ -146,11 +148,11 @@ export class UserStatus extends LitElement {
         <md-divider></md-divider>
         <md-menu-item @click=${navigateToAccount}>
           <md-icon slot="start">account_circle</md-icon>
-          <div slot="headline">Minha conta</div>
+          <div slot="headline">${this._i18n.t('auth.myAccount')}</div>
         </md-menu-item>
         <md-menu-item @click=${() => authService.signOut()}>
           <md-icon slot="start">logout</md-icon>
-          <div slot="headline">Sair</div>
+          <div slot="headline">${this._i18n.t('auth.logout')}</div>
         </md-menu-item>
       </md-menu>
     `

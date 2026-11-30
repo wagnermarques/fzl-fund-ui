@@ -1,7 +1,14 @@
 import { LitElement, html, css, unsafeCSS, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { fzlDesignTokensCss } from '@fzl/design-tokens';
-import { FzlWidgetMixin, FzlKeyNavController } from '@fzl/core';
+import { FzlWidgetMixin, FzlKeyNavController, type FzlLocaleDictionary } from '@fzl/core';
+import { FzlLocaleController } from '../../controllers/locale.controller';
+
+const CRUMB_LOCALE: FzlLocaleDictionary<{ backLabel: string; ariaLabel: string }> = {
+  'pt-BR': { backLabel: 'Voltar', ariaLabel: 'Navegação estrutural' },
+  'en-US': { backLabel: 'Back', ariaLabel: 'Breadcrumb navigation' },
+  'es-ES': { backLabel: 'Volver', ariaLabel: 'Navegación estructural' },
+};
 
 export interface FzlCrumbItem {
   /** Display label for the breadcrumb item */
@@ -141,6 +148,10 @@ export class FzlLitCrumb extends FzlWidgetMixin(LitElement) {
         flex-shrink: 0;
       }
 
+      nav[dir='rtl'] .back-icon {
+        transform: scaleX(-1);
+      }
+
       ol {
         display: flex;
         flex-wrap: wrap;
@@ -237,11 +248,11 @@ export class FzlLitCrumb extends FzlWidgetMixin(LitElement) {
   backDisabled: boolean = false;
 
   /**
-   * Label for the back navigation button
+   * Label for the back navigation button (defaults to localized label via FzlLocaleController)
    * @attr {string} back-label
    */
-  @property({ type: String, attribute: 'back-label', reflect: true })
-  backLabel: string = 'Voltar';
+  @property({ type: String, attribute: 'back-label' })
+  backLabel: string = '';
 
   /**
    * Optional explicit target URL/hash for the back button
@@ -251,11 +262,15 @@ export class FzlLitCrumb extends FzlWidgetMixin(LitElement) {
   backHref: string = '';
 
   /**
-   * Accessible label for the `<nav>` landmark
+   * Accessible label for the `<nav>` landmark (defaults to localized label via FzlLocaleController)
    * @attr {string} aria-label
    */
-  @property({ type: String, attribute: 'aria-label', reflect: true })
-  override ariaLabel: string = 'Navegação estrutural';
+  @property({ type: String, attribute: 'aria-label' })
+  override ariaLabel: string = '';
+
+  private _locale = new FzlLocaleController(this, {
+    dictionary: CRUMB_LOCALE,
+  });
 
   private _keyNav = new FzlKeyNavController(this, {
     orientation: 'horizontal',
@@ -323,11 +338,14 @@ export class FzlLitCrumb extends FzlWidgetMixin(LitElement) {
   override render() {
     const list = this._resolvedItems();
     const lastIdx = list.length - 1;
+    const effectiveAriaLabel = this.ariaLabel || this._locale.t('ariaLabel');
+    const effectiveBackLabel = this.backLabel || this._locale.t('backLabel');
 
     return html`
       <nav
         part="nav"
-        aria-label=${this.ariaLabel || 'Navegação estrutural'}
+        dir=${this._locale.dir}
+        aria-label=${effectiveAriaLabel}
         @keydown=${this._handleKeyDown}
       >
         ${this.showBack
@@ -337,13 +355,13 @@ export class FzlLitCrumb extends FzlWidgetMixin(LitElement) {
                 type="button"
                 class="back-btn"
                 ?disabled=${this.backDisabled}
-                aria-label=${this.backLabel}
+                aria-label=${effectiveBackLabel}
                 @click=${this._handleBack}
               >
                 <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
                 </svg>
-                <span>${this.backLabel}</span>
+                <span>${effectiveBackLabel}</span>
               </button>
             `
           : ''}

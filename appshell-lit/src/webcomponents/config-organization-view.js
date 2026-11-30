@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { organizationService } from '../services/organization-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 export const BRAND_COLOR_PRESETS = [
   { label: 'FZL Corporate Blue', color: '#0284c7' },
@@ -240,6 +241,13 @@ export class ConfigOrganizationView extends LitElement {
     this._config = organizationService.getConfig() || {}
     this._form = { ...this._config }
     this._feedback = null
+    this._feedbackKey = null
+    this._i18n = new I18nController(this)
+  }
+
+  _setFeedback(key) {
+    this._feedbackKey = key
+    this._feedback = key ? this._i18n.t(key) : null
   }
 
   connectedCallback() {
@@ -267,48 +275,48 @@ export class ConfigOrganizationView extends LitElement {
   _handleSubmit(e) {
     e.preventDefault()
     organizationService.updateConfig(this._form)
-    this._feedback = 'Configurações da organização salvas com sucesso!'
+    this._setFeedback('organization.savedSuccess')
     setTimeout(() => {
-      this._feedback = null
+      if (this._feedbackKey === 'organization.savedSuccess') this._setFeedback(null)
     }, 4000)
   }
 
   _handleReset() {
     organizationService.resetToDefault()
-    this._feedback = 'Valores padrão restaurados com sucesso!'
+    this._setFeedback('organization.resetSuccess')
     setTimeout(() => {
-      this._feedback = null
+      if (this._feedbackKey === 'organization.resetSuccess') this._setFeedback(null)
     }, 4000)
   }
 
   render() {
     const cfg = this._form
+    const feedbackText = this._feedbackKey ? this._i18n.t(this._feedbackKey) : this._feedback
     return html`
-      <h1>Configurações da Organização</h1>
-      <p class="breadcrumb">Config &gt; Organização</p>
+      <h1>${this._i18n.t('organization.heading')}</h1>
+      <p class="breadcrumb">${this._i18n.t('nav.configDrawer')} &gt; ${this._i18n.t('nav.organization')}</p>
       <p class="hint">
-        Personalize a identidade institucional da sua marca no App Shell. As mudanças de nome, logotipo e cor
-        primária são aplicadas em tempo real em todo o ecossistema.
+        ${this._i18n.t('organization.intro')}
       </p>
 
-      ${this._feedback
+      ${feedbackText
         ? html`
             <div class="feedback success" role="alert">
               <md-icon>check_circle</md-icon>
-              <span>${this._feedback}</span>
+              <span>${feedbackText}</span>
             </div>
           `
         : ''}
 
       <!-- Cartão de Preview em Tempo Real -->
-      <div class="preview-card" aria-label="Pré-visualização da Marca">
+      <div class="preview-card" aria-label=${this._i18n.t('organization.previewAria')}>
         <div class="preview-header">
           ${cfg.logo
-            ? html`<img class="preview-logo" src=${cfg.logo} alt="Logotipo da Organização" />`
+            ? html`<img class="preview-logo" src=${cfg.logo} alt=${this._i18n.t('organization.logoAlt')} />`
             : html`<md-icon style="font-size: 36px; width: 36px; height: 36px;">corporate_fare</md-icon>`}
           <div class="preview-titles">
-            <h2>${cfg.name || 'Nome da Organização'}</h2>
-            <div class="preview-tagline">${cfg.tagline || 'Slogan ou ramo de atividade'}</div>
+            <h2>${cfg.name || this._i18n.t('organization.defaultNamePlaceholder')}</h2>
+            <div class="preview-tagline">${cfg.tagline || this._i18n.t('organization.defaultTaglinePlaceholder')}</div>
           </div>
         </div>
 
@@ -333,7 +341,7 @@ export class ConfigOrganizationView extends LitElement {
             ? html`
                 <span class="meta-item">
                   <span class="color-swatch" style="background: ${cfg.primaryColor};"></span>
-                  Cor Corporativa: ${cfg.primaryColor}
+                  ${this._i18n.t('organization.corporateColorPrefix')} ${cfg.primaryColor}
                 </span>
               `
             : ''}
@@ -347,7 +355,7 @@ export class ConfigOrganizationView extends LitElement {
       <!-- Formulário de Customização -->
       <form @submit=${this._handleSubmit}>
         <md-outlined-text-field
-          label="Nome da Organização / Razão Social"
+          label=${this._i18n.t('organization.nameLabel')}
           name="name"
           .value=${cfg.name || ''}
           @input=${this._onFieldChange}
@@ -355,25 +363,25 @@ export class ConfigOrganizationView extends LitElement {
         ></md-outlined-text-field>
 
         <md-outlined-text-field
-          label="Slogan / Tagline Institucional"
+          label=${this._i18n.t('organization.taglineLabel')}
           name="tagline"
           .value=${cfg.tagline || ''}
           @input=${this._onFieldChange}
         ></md-outlined-text-field>
 
         <md-outlined-text-field
-          label="URL do Logotipo (SVG data URI ou link externo)"
+          label=${this._i18n.t('organization.logoLabel')}
           name="logo"
           .value=${cfg.logo || ''}
           @input=${this._onFieldChange}
-          supporting-text="Recomendado: SVG data URI para suporte offline"
+          supporting-text=${this._i18n.t('organization.logoSupporting')}
         ></md-outlined-text-field>
 
         <!-- Paleta de Cores e Identidade Visual -->
         <fieldset>
-          <legend>Cor Institucional Primária</legend>
+          <legend>${this._i18n.t('organization.primaryColorLegend')}</legend>
           <p class="hint" style="margin-bottom: 8px;">
-            Escolha uma cor predefinida ou informe o código HEX correspondente:
+            ${this._i18n.t('organization.primaryColorHint')}
           </p>
           <div class="preset-palette">
             ${BRAND_COLOR_PRESETS.map(
@@ -393,12 +401,12 @@ export class ConfigOrganizationView extends LitElement {
             <input
               type="color"
               class="custom-color-input"
-              aria-label="Seletor de cor"
+              aria-label=${this._i18n.t('organization.colorPickerAria')}
               .value=${cfg.primaryColor || '#0284c7'}
               @input=${(e) => this._selectPresetColor(e.target.value)}
             />
             <md-outlined-text-field
-              label="Código HEX da Cor"
+              label=${this._i18n.t('organization.colorHexLabel')}
               name="primaryColor"
               .value=${cfg.primaryColor || ''}
               @input=${this._onFieldChange}
@@ -408,7 +416,7 @@ export class ConfigOrganizationView extends LitElement {
         </fieldset>
 
         <md-outlined-text-field
-          label="E-mail de Suporte / Contato"
+          label=${this._i18n.t('organization.supportEmailLabel')}
           name="supportEmail"
           type="email"
           .value=${cfg.supportEmail || ''}
@@ -416,7 +424,7 @@ export class ConfigOrganizationView extends LitElement {
         ></md-outlined-text-field>
 
         <md-outlined-text-field
-          label="Website Oficial / Portal Corporativo"
+          label=${this._i18n.t('organization.websiteLabel')}
           name="website"
           type="url"
           .value=${cfg.website || ''}
@@ -424,7 +432,7 @@ export class ConfigOrganizationView extends LitElement {
         ></md-outlined-text-field>
 
         <md-outlined-text-field
-          label="Texto de Rodapé / Direitos Autorais"
+          label=${this._i18n.t('organization.footerTextLabel')}
           name="footerText"
           .value=${cfg.footerText || ''}
           @input=${this._onFieldChange}
@@ -432,10 +440,10 @@ export class ConfigOrganizationView extends LitElement {
 
         <div class="actions">
           <md-outlined-button type="button" @click=${this._handleReset}>
-            Restaurar Padrão
+            ${this._i18n.t('organization.resetButton')}
           </md-outlined-button>
           <md-filled-button type="submit">
-            Salvar Configurações
+            ${this._i18n.t('organization.saveButton')}
           </md-filled-button>
         </div>
       </form>

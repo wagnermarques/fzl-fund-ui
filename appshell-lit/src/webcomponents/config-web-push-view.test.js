@@ -67,7 +67,7 @@ describe('ConfigWebPushView (<config-web-push-view>)', () => {
   it('render produz o template completo com seções de configuração e diagnóstico', () => {
     const template = view.render()
     expect(template).toBeDefined()
-    const content = template.strings.join('')
+    const content = [...template.strings, ...template.values.filter((v) => typeof v === 'string')].join('')
     expect(content).toContain('Parâmetros do Provedor Push')
     expect(content).toContain('Diagnóstico do Dispositivo')
     expect(content).toContain('Simulador de Notificações Push')

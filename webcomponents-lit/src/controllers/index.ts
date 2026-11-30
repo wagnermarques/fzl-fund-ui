@@ -15,3 +15,4 @@ export * from './crud-base.controller';
 export * from '../components/webrtc/webrtc.types';
 export * from './webrtc-signaling';
 export * from './webrtc.controller';
+export * from './locale.controller';

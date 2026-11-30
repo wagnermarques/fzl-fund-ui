@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { LitElement, css, html } from 'lit'
 import '../src/styles/theme.css'
 import './home-view.js'
 import './components/components-view.js'
@@ -12,29 +12,99 @@ import './a11y-tests/a11y-aria-live-view.js'
 import './a11y-tests/a11y-reflow-spacing-view.js'
 import { catalog, findComponent } from './components/catalog.js'
 import { controllers, findController } from './controllers/catalog.js'
-import { createAppShell, pattern } from '../src/index.js'
+import { demoCatalogs } from './locales.js'
+import { createAppShell, I18nController, i18nService, pattern, t } from '../src/index.js'
+
+class DemoLocaleSwitcher extends LitElement {
+  static styles = css`
+    :host {
+      display: inline-flex;
+      align-items: center;
+      margin-right: 4px;
+    }
+    .group {
+      display: inline-flex;
+      gap: 2px;
+    }
+    button {
+      background: transparent;
+      border: 1px solid var(--md-sys-color-outline-variant, #cac4cf);
+      color: var(--md-sys-color-on-surface-variant, #49454f);
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+    button[aria-pressed='true'] {
+      background: var(--md-sys-color-primary-container, #eaddff);
+      color: var(--md-sys-color-on-primary-container, #21005d);
+      border-color: var(--md-sys-color-primary, #6750a4);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary, #6750a4);
+      outline-offset: 1px;
+    }
+  `
+
+  constructor() {
+    super()
+    this._i18n = new I18nController(this)
+  }
+
+  render() {
+    const activeLocale = this._i18n.locale
+    return html`
+      <div class="group" role="group" aria-label=${this._i18n.t('demo.localeSwitcherAria')}>
+        ${i18nService.getSupportedLocales().map((loc) => {
+          const shortCode = loc.code.split('-')[0].toUpperCase()
+          const isSelected = activeLocale === loc.code
+          return html`
+            <button
+              type="button"
+              aria-pressed=${isSelected ? 'true' : 'false'}
+              title=${loc.label}
+              @click=${() => i18nService.setLocale(loc.code)}
+            >
+              ${shortCode}
+            </button>
+          `
+        })}
+      </div>
+    `
+  }
+}
+
+if (!customElements.get('demo-locale-switcher')) {
+  customElements.define('demo-locale-switcher', DemoLocaleSwitcher)
+}
 
 // Só o que é código. Título, analytics, chave do push... estão no
 // appshell.config.js, e o createAppShell() os recebe pelo build.
 createAppShell({
   mount: '#app',
   home: () => html`<home-view></home-view>`,
+  i18n: {
+    catalogs: demoCatalogs,
+  },
+  headerActions: () => html`<demo-locale-switcher></demo-locale-switcher>`,
   // Documentação viva e playground dos web components (demo/components/).
   routes: [
     {
       name: 'componentes',
       match: pattern('componentes'),
-      title: 'Componentes',
-      crumb: [{ label: 'Componentes' }],
+      title: () => t('demo.routes.componentes'),
+      crumb: () => [{ label: t('demo.routes.componentes') }],
       render: () => html`<components-view></components-view>`,
     },
     {
       name: 'componente',
       match: (segments, query) =>
         pattern('componentes/:id/:impl')(segments, query) ?? pattern('componentes/:id')(segments, query),
-      title: ({ params }) => findComponent(params.id)?.name ?? 'Componente',
+      title: ({ params }) => findComponent(params.id)?.name ?? t('demo.routes.componenteFallback'),
       crumb: ({ params }) => [
-        { label: 'Componentes', href: '#/componentes' },
+        { label: t('demo.routes.componentes'), href: '#/componentes' },
         { label: findComponent(params.id)?.name ?? params.id },
       ],
       render: ({ params }) =>
@@ -44,16 +114,16 @@ createAppShell({
     {
       name: 'controllers',
       match: pattern('controllers'),
-      title: 'Controllers',
-      crumb: [{ label: 'Controllers' }],
+      title: () => t('demo.routes.controllers'),
+      crumb: () => [{ label: t('demo.routes.controllers') }],
       render: () => html`<controllers-view></controllers-view>`,
     },
     {
       name: 'controller',
       match: pattern('controllers/:id'),
-      title: ({ params }) => findController(params.id)?.name ?? 'Controller',
+      title: ({ params }) => findController(params.id)?.name ?? t('demo.routes.controllerFallback'),
       crumb: ({ params }) => [
-        { label: 'Controllers', href: '#/controllers' },
+        { label: t('demo.routes.controllers'), href: '#/controllers' },
         { label: findController(params.id)?.name ?? params.id },
       ],
       render: ({ params }) => html`<controller-docs-view .controllerId=${params.id}></controller-docs-view>`,
@@ -62,16 +132,16 @@ createAppShell({
     {
       name: 'showcase',
       match: pattern('showcase'),
-      title: 'Componentes',
-      crumb: [{ label: 'Componentes' }],
+      title: () => t('demo.routes.componentes'),
+      crumb: () => [{ label: t('demo.routes.componentes') }],
       render: () => html`<components-view></components-view>`,
     },
     {
       name: 'showcase-component',
       match: pattern('showcase/:id'),
-      title: ({ params }) => findComponent(params.id)?.name ?? 'Componente',
+      title: ({ params }) => findComponent(params.id)?.name ?? t('demo.routes.componenteFallback'),
       crumb: ({ params }) => [
-        { label: 'Componentes', href: '#/componentes' },
+        { label: t('demo.routes.componentes'), href: '#/componentes' },
         { label: findComponent(params.id)?.name ?? params.id },
       ],
       render: ({ params }) =>
@@ -81,8 +151,8 @@ createAppShell({
     {
       name: 'mapas',
       match: pattern('mapas'),
-      title: 'Explorador de Malhas IBGE & SIG',
-      crumb: [{ label: 'Mapas IBGE & SIG' }],
+      title: () => t('demo.routes.mapas'),
+      crumb: () => [{ label: t('demo.routes.mapasCrumb') }],
       render: () => {
         import('@fzl/webcomponents-lit/geo-explorer')
         return html`
@@ -97,65 +167,65 @@ createAppShell({
       name: 'developers',
       match: (segments, query) =>
         pattern('developers')(segments, query) ?? pattern('desenvolvedores')(segments, query),
-      title: 'Infraestrutura de Componentes',
-      crumb: [{ label: 'Desenvolvedores' }],
+      title: () => t('demo.routes.developers'),
+      crumb: () => [{ label: t('demo.routes.developersCrumb') }],
       render: () => html`<developers-view></developers-view>`,
     },
     // Rotas de Testes Específicos de Acessibilidade (ARC Toolkit / WCAG 2.2 / LBI)
     {
       name: 'testes-acessibilidade',
       match: pattern('testes-acessibilidade'),
-      title: 'Testes de Acessibilidade (ARC Toolkit)',
-      crumb: [{ label: 'Testes de Acessibilidade' }],
+      title: () => t('demo.routes.a11yOverview'),
+      crumb: () => [{ label: t('demo.routes.a11yOverviewCrumb') }],
       render: () => html`<a11y-overview-view></a11y-overview-view>`,
     },
     {
       name: 'testes-acessibilidade-estrutura',
       match: pattern('testes-acessibilidade/estrutura'),
-      title: 'Estrutura & Semântica (ARC Toolkit)',
-      crumb: [
-        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
-        { label: 'Estrutura & Semântica' },
+      title: () => t('demo.routes.a11yStructure'),
+      crumb: () => [
+        { label: t('demo.routes.a11yOverviewCrumb'), href: '#/testes-acessibilidade' },
+        { label: t('demo.routes.a11yStructureCrumb') },
       ],
       render: () => html`<a11y-structure-view></a11y-structure-view>`,
     },
     {
       name: 'testes-acessibilidade-formularios-midia',
       match: pattern('testes-acessibilidade/formularios-midia'),
-      title: 'Formulários & Mídia (ARC Toolkit)',
-      crumb: [
-        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
-        { label: 'Formulários & Mídia' },
+      title: () => t('demo.routes.a11yFormsMedia'),
+      crumb: () => [
+        { label: t('demo.routes.a11yOverviewCrumb'), href: '#/testes-acessibilidade' },
+        { label: t('demo.routes.a11yFormsMediaCrumb') },
       ],
       render: () => html`<a11y-forms-media-view></a11y-forms-media-view>`,
     },
     {
       name: 'testes-acessibilidade-teclado-foco',
       match: pattern('testes-acessibilidade/teclado-foco'),
-      title: 'Teclado, Foco & Navegação (ARC Toolkit)',
-      crumb: [
-        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
-        { label: 'Teclado & Foco' },
+      title: () => t('demo.routes.a11yKeyboardFocus'),
+      crumb: () => [
+        { label: t('demo.routes.a11yOverviewCrumb'), href: '#/testes-acessibilidade' },
+        { label: t('demo.routes.a11yKeyboardFocusCrumb') },
       ],
       render: () => html`<a11y-keyboard-focus-view></a11y-keyboard-focus-view>`,
     },
     {
       name: 'testes-acessibilidade-aria-live',
       match: pattern('testes-acessibilidade/aria-live'),
-      title: 'ARIA & Regiões Vivas (ARC Toolkit)',
-      crumb: [
-        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
-        { label: 'ARIA & Regiões Vivas' },
+      title: () => t('demo.routes.a11yAriaLive'),
+      crumb: () => [
+        { label: t('demo.routes.a11yOverviewCrumb'), href: '#/testes-acessibilidade' },
+        { label: t('demo.routes.a11yAriaLiveCrumb') },
       ],
       render: () => html`<a11y-aria-live-view></a11y-aria-live-view>`,
     },
     {
       name: 'testes-acessibilidade-reflow-spacing',
       match: pattern('testes-acessibilidade/reflow-spacing'),
-      title: 'Espaçamento, Reflow & Contraste (ARC Toolkit)',
-      crumb: [
-        { label: 'Testes de Acessibilidade', href: '#/testes-acessibilidade' },
-        { label: 'Espaçamento & Reflow' },
+      title: () => t('demo.routes.a11yReflowSpacing'),
+      crumb: () => [
+        { label: t('demo.routes.a11yOverviewCrumb'), href: '#/testes-acessibilidade' },
+        { label: t('demo.routes.a11yReflowSpacingCrumb') },
       ],
       render: () => html`<a11y-reflow-spacing-view></a11y-reflow-spacing-view>`,
     },
@@ -164,28 +234,28 @@ createAppShell({
     sections: [
       {
         id: 'a11y-tests',
-        label: 'Acessibilidade & Testes ARC',
+        labelKey: 'demo.drawer.a11ySection',
         items: [
-          { label: 'Visão Geral & Hub ARC', icon: 'accessibility_new', href: '#/testes-acessibilidade' },
-          { label: 'Estrutura & Semântica', icon: 'account_tree', href: '#/testes-acessibilidade/estrutura' },
-          { label: 'Formulários & Mídia', icon: 'input', href: '#/testes-acessibilidade/formularios-midia' },
-          { label: 'Teclado & Navegabilidade', icon: 'keyboard', href: '#/testes-acessibilidade/teclado-foco' },
-          { label: 'ARIA & Regiões Vivas', icon: 'record_voice_over', href: '#/testes-acessibilidade/aria-live' },
-          { label: 'Espaçamento, Reflow & Contraste', icon: 'aspect_ratio', href: '#/testes-acessibilidade/reflow-spacing' },
+          { labelKey: 'demo.drawer.a11yHub', icon: 'accessibility_new', href: '#/testes-acessibilidade' },
+          { labelKey: 'demo.drawer.a11yStructure', icon: 'account_tree', href: '#/testes-acessibilidade/estrutura' },
+          { labelKey: 'demo.drawer.a11yForms', icon: 'input', href: '#/testes-acessibilidade/formularios-midia' },
+          { labelKey: 'demo.drawer.a11yKeyboard', icon: 'keyboard', href: '#/testes-acessibilidade/teclado-foco' },
+          { labelKey: 'demo.drawer.a11yAria', icon: 'record_voice_over', href: '#/testes-acessibilidade/aria-live' },
+          { labelKey: 'demo.drawer.a11yReflow', icon: 'aspect_ratio', href: '#/testes-acessibilidade/reflow-spacing' },
         ],
       },
       {
         id: 'developers',
-        label: 'Engenharia & Arquitetura',
+        labelKey: 'demo.drawer.developersSection',
         items: [
-          { label: 'Infraestrutura de Componentes', icon: 'terminal', href: '#/developers' },
+          { labelKey: 'demo.drawer.infraComponents', icon: 'terminal', href: '#/developers' },
         ],
       },
       {
         id: 'controllers',
-        label: 'Controllers (extensíveis)',
+        labelKey: 'demo.drawer.controllersSection',
         items: [
-          { label: 'Todos os controllers', icon: 'account_tree', href: '#/controllers' },
+          { labelKey: 'demo.drawer.allControllers', icon: 'account_tree', href: '#/controllers' },
           ...controllers.map((controller) => ({
             label: controller.name,
             icon: controller.icon,
@@ -195,16 +265,16 @@ createAppShell({
       },
       {
         id: 'gis',
-        label: 'Geoprocessamento & SIG',
+        labelKey: 'demo.drawer.gisSection',
         items: [
-          { label: 'Explorador de Malhas IBGE', icon: 'map', href: '#/mapas' },
+          { labelKey: 'demo.drawer.ibgeExplorer', icon: 'map', href: '#/mapas' },
         ],
       },
       {
         id: 'componentes',
-        label: 'Componentes (Multi-Engine)',
+        labelKey: 'demo.drawer.componentsSection',
         items: [
-          { label: 'Todos os componentes', icon: 'widgets', href: '#/componentes' },
+          { labelKey: 'demo.drawer.allComponents', icon: 'widgets', href: '#/componentes' },
           ...catalog.map((component) => ({
             label: component.name,
             icon: component.icon,

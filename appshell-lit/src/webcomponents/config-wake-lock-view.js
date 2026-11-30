@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { announce } from '../a11y/index.js'
 import { wakeLockService } from '../services/wake-lock-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /**
  * Config > Tela ativa — controla a Screen Wake Lock API (`navigator.wakeLock`)
@@ -100,6 +101,7 @@ export class ConfigWakeLockView extends LitElement {
     super()
     this._state = wakeLockService.getState()
     this._busy = false
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -126,10 +128,10 @@ export class ConfigWakeLockView extends LitElement {
     try {
       if (turnOn) {
         await wakeLockService.enable()
-        announce('Manter tela ativa ligado')
+        announce(this._i18n.t('wakeLock.enabledAnnouncement'))
       } else {
         await wakeLockService.disable()
-        announce('Manter tela ativa desligado')
+        announce(this._i18n.t('wakeLock.disabledAnnouncement'))
       }
     } finally {
       this._busy = false
@@ -141,7 +143,7 @@ export class ConfigWakeLockView extends LitElement {
     this._busy = true
     try {
       await wakeLockService.request()
-      announce('Bloqueio temporário de tela solicitado')
+      announce(this._i18n.t('wakeLock.requestedAnnouncement'))
     } finally {
       this._busy = false
       this._refresh()
@@ -152,7 +154,7 @@ export class ConfigWakeLockView extends LitElement {
     this._busy = true
     try {
       await wakeLockService.release()
-      announce('Bloqueio de tela liberado nesta sessão')
+      announce(this._i18n.t('wakeLock.releasedAnnouncement'))
     } finally {
       this._busy = false
       this._refresh()
@@ -163,7 +165,7 @@ export class ConfigWakeLockView extends LitElement {
     this._busy = true
     try {
       await wakeLockService.reset()
-      announce('Configuração de tela ativa restaurada para o padrão')
+      announce(this._i18n.t('wakeLock.resetAnnouncement'))
     } finally {
       this._busy = false
       this._refresh()
@@ -172,32 +174,30 @@ export class ConfigWakeLockView extends LitElement {
 
   _lockStatusText(state) {
     if (!state.supported) {
-      return 'Indisponível neste navegador ou contexto (requer HTTPS)'
+      return this._i18n.t('wakeLock.lockStatusUnsupported')
     }
     if (state.active) {
-      return 'Ativo — a tela permanecerá acesa enquanto o app estiver em primeiro plano'
+      return this._i18n.t('wakeLock.lockStatusActive')
     }
     if (state.desired && state.visibilityState !== 'visible') {
-      return 'Em espera — liberado em segundo plano; reativará ao voltar'
+      return this._i18n.t('wakeLock.lockStatusWaiting')
     }
     if (state.error) {
-      return `Recusado/liberado pelo sistema (${state.error.name}: ${state.error.message})`
+      return this._i18n.t('wakeLock.lockStatusError', { name: state.error.name, message: state.error.message })
     }
-    return 'Inativo'
+    return this._i18n.t('wakeLock.lockStatusInactive')
   }
 
   render() {
     const state = this._state
     return html`
-      <h1>Tela ativa</h1>
+      <h1>${this._i18n.t('wakeLock.heading')}</h1>
       <p class="hint">
-        Impede que a tela do celular escureça ou bloqueie automaticamente enquanto o app estiver
-        visível em primeiro plano, usando a <strong>Screen Wake Lock API</strong> (sem alterar a
-        configuração global do sistema operacional).
+        ${this._i18n.t('wakeLock.introPrefix')}<strong>Screen Wake Lock API</strong>${this._i18n.t('wakeLock.introSuffix')}
       </p>
 
       <label class="switch-row">
-        <span>Manter a tela ativa enquanto o app estiver aberto</span>
+        <span>${this._i18n.t('wakeLock.switchLabel')}</span>
         <md-switch
           .selected=${Boolean(state.enabled)}
           ?selected=${Boolean(state.enabled)}
@@ -207,19 +207,19 @@ export class ConfigWakeLockView extends LitElement {
       </label>
 
       <section class="status-card" aria-labelledby="wl-diag-heading">
-        <h2 id="wl-diag-heading">Diagnóstico do dispositivo</h2>
+        <h2 id="wl-diag-heading">${this._i18n.t('wakeLock.diagnosticsHeading')}</h2>
         <dl>
-          <dt>Suporte da API (<code>navigator.wakeLock</code>):</dt>
+          <dt>${this._i18n.t('wakeLock.apiSupportPrefix')}<code>navigator.wakeLock</code>${this._i18n.t('wakeLock.apiSupportSuffix')}</dt>
           <dd class=${state.supported ? 'ok' : 'warn'}>
             ${state.supported
-              ? 'Suportado neste navegador'
-              : 'Não suportado neste navegador/contexto (exige HTTPS; Chrome/Edge no Android ou Safari/PWA no iOS 18.4+)'}
+              ? this._i18n.t('wakeLock.apiSupported')
+              : this._i18n.t('wakeLock.apiUnsupported')}
           </dd>
 
-          <dt>Preferência neste aparelho:</dt>
-          <dd>${state.enabled ? 'Ativa (padrão do app)' : 'Desativada pelo usuário'}</dd>
+          <dt>${this._i18n.t('wakeLock.devicePrefLabel')}</dt>
+          <dd>${state.enabled ? this._i18n.t('wakeLock.devicePrefEnabled') : this._i18n.t('wakeLock.devicePrefDisabled')}</dd>
 
-          <dt>Estado atual do bloqueio:</dt>
+          <dt>${this._i18n.t('wakeLock.currentLockLabel')}</dt>
           <dd role="status" class=${state.active ? 'ok' : state.error ? 'warn' : ''}>
             ${this._lockStatusText(state)}
           </dd>
@@ -230,34 +230,30 @@ export class ConfigWakeLockView extends LitElement {
         ${state.active
           ? html`
               <md-outlined-button ?disabled=${this._busy} @click=${this._releaseNow}>
-                Liberar bloqueio nesta sessão
+                ${this._i18n.t('wakeLock.releaseButton')}
               </md-outlined-button>
             `
           : state.supported
             ? html`
                 <md-outlined-button ?disabled=${this._busy} @click=${this._requestNow}>
-                  Solicitar bloqueio agora
+                  ${this._i18n.t('wakeLock.activateButton')}
                 </md-outlined-button>
               `
             : ''}
         <md-text-button ?disabled=${this._busy} @click=${this._reset}>
-          Restaurar padrão
+          ${this._i18n.t('common.restoreDefaults')}
         </md-text-button>
       </div>
 
       <ul class="notes">
         <li>
-          <strong>Requisitos e suporte:</strong> exige conexão segura (HTTPS) e funciona
-          nativamente no Chrome/Edge (Android) e Safari/PWAs instalados a partir do iOS 18.4.
+          <strong>${this._i18n.t('wakeLock.notesReqTitle')}</strong> ${this._i18n.t('wakeLock.notesReqBody')}
         </li>
         <li>
-          <strong>Liberação automática:</strong> ao minimizar o PWA, trocar de aba/app ou pressionar
-          o botão físico de bloqueio, o sistema libera o bloqueio na hora e o app o reativa ao
-          voltar para o primeiro plano (<code>visibilitychange</code>).
+          <strong>${this._i18n.t('wakeLock.notesReleaseTitle')}</strong> ${this._i18n.t('wakeLock.notesReleaseBodyPrefix')}<code>visibilitychange</code>${this._i18n.t('wakeLock.notesReleaseBodySuffix')}
         </li>
         <li>
-          <strong>Restrições do sistema:</strong> o aparelho pode recusar ou liberar o bloqueio caso
-          a bateria esteja muito baixa ou o modo de economia de energia esteja ativo.
+          <strong>${this._i18n.t('wakeLock.notesRestrictionsTitle')}</strong> ${this._i18n.t('wakeLock.notesRestrictionsBody')}
         </li>
       </ul>
     `

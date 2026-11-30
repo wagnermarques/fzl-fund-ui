@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { authService } from '../services/auth-service.js'
+import { I18nController } from '../services/i18n-controller.js'
 import { navigateToLogin, navigateToChangePassword } from '../router.js'
 import '@fzl/webcomponents-lit/avatar-upload'
 
@@ -214,8 +215,15 @@ export class UserProfileView extends LitElement {
     super()
     this._user = null
     this._busy = false
+    this._successKey = null
     this._successMessage = null
     this._errorMessage = null
+    this._i18n = new I18nController(this)
+  }
+
+  _setSuccess(key) {
+    this._successKey = key
+    this._successMessage = key ? this._i18n.t(key) : null
   }
 
   connectedCallback() {
@@ -247,9 +255,9 @@ export class UserProfileView extends LitElement {
     if (this._user) {
       try {
         await authService.updateProfile({ avatarUrl: detail.dataUrl })
-        this._successMessage = 'Foto de perfil recortada e salva com sucesso!'
+        this._setSuccess('profile.avatarSaved')
         setTimeout(() => {
-          if (this._successMessage?.includes('Foto')) this._successMessage = null
+          if (this._successKey === 'profile.avatarSaved') this._setSuccess(null)
         }, 3500)
       } catch (err) {
         this._errorMessage = err.message
@@ -263,9 +271,9 @@ export class UserProfileView extends LitElement {
     if (this._user) {
       try {
         await authService.updateProfile({ avatarUrl: null })
-        this._successMessage = 'Foto de perfil removida com sucesso.'
+        this._setSuccess('profile.avatarRemoved')
         setTimeout(() => {
-          if (this._successMessage?.includes('removida')) this._successMessage = null
+          if (this._successKey === 'profile.avatarRemoved') this._setSuccess(null)
         }, 3500)
       } catch (err) {
         this._errorMessage = err.message
@@ -285,7 +293,7 @@ export class UserProfileView extends LitElement {
 
     this._busy = true
     this._errorMessage = null
-    this._successMessage = null
+    this._setSuccess(null)
 
     try {
       const updatedUser = await authService.updateProfile({
@@ -304,12 +312,12 @@ export class UserProfileView extends LitElement {
         })
       )
 
-      this._successMessage = 'Dados de perfil atualizados com sucesso!'
+      this._setSuccess('profile.savedSuccess')
       setTimeout(() => {
-        this._successMessage = null
+        if (this._successKey === 'profile.savedSuccess') this._setSuccess(null)
       }, 4000)
     } catch (err) {
-      this._errorMessage = err.message || 'Erro ao atualizar perfil.'
+      this._errorMessage = err.message || this._i18n.t('profile.saveError')
     } finally {
       this._busy = false
     }
@@ -320,37 +328,38 @@ export class UserProfileView extends LitElement {
       return html`
         <div class="not-logged-in-card">
           <md-icon>account_circle</md-icon>
-          <h1>Minha Conta</h1>
-          <p class="subtitle">Você precisa estar conectado para visualizar e editar seu perfil.</p>
+          <h1>${this._i18n.t('profile.notLoggedInTitle')}</h1>
+          <p class="subtitle">${this._i18n.t('profile.notLoggedInDesc')}</p>
           <div class="login-btn-group">
-            <md-filled-button @click=${navigateToLogin}>Entrar</md-filled-button>
+            <md-filled-button @click=${navigateToLogin}>${this._i18n.t('auth.login')}</md-filled-button>
           </div>
         </div>
       `
     }
 
     const sinceDate = this._user.createdAt
-      ? new Date(this._user.createdAt).toLocaleDateString('pt-BR', {
+      ? this._i18n.formatDate(this._user.createdAt, {
           day: '2-digit',
           month: 'long',
           year: 'numeric',
         })
-      : 'Hoje'
+      : this._i18n.t('profile.today')
+    const successText = this._successKey ? this._i18n.t(this._successKey) : this._successMessage
 
     return html`
       <div class="profile-card">
         <div class="header">
-          <h1>Meu Perfil</h1>
-          <p class="subtitle">Gerencie suas informações pessoais e foto de perfil</p>
+          <h1>${this._i18n.t('profile.heading')}</h1>
+          <p class="subtitle">${this._i18n.t('profile.subtitle')}</p>
         </div>
 
-        ${this._successMessage
+        ${successText
           ? html`
               <div class="alert alert-success" role="status">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
                 </svg>
-                <span>${this._successMessage}</span>
+                <span>${successText}</span>
               </div>
             `
           : ''}
@@ -373,13 +382,13 @@ export class UserProfileView extends LitElement {
             .src=${this._user.avatarUrl || ''}
             .name=${this._user.name || ''}
             size="130"
-            cropTitle="Recortar foto de perfil"
-            buttonLabel="Alterar foto"
+            .cropTitle=${this._i18n.t('profile.cropTitle')}
+            .buttonLabel=${this._i18n.t('profile.changePhoto')}
             @fzl-avatar-change=${this._handleAvatarChange}
             @fzl-avatar-remove=${this._handleAvatarRemove}
           ></fzl-lit-avatar-upload>
           <p class="avatar-hint">
-            Formatos suportados: PNG, JPG, WebP. Clique na imagem para selecionar e aplicar o enquadramento redondo.
+            ${this._i18n.t('profile.avatarHint')}
           </p>
         </div>
 
@@ -389,7 +398,7 @@ export class UserProfileView extends LitElement {
             <div class="full-width">
               <md-outlined-text-field
                 name="name"
-                label="Nome completo"
+                label=${this._i18n.t('profile.displayName')}
                 .value=${this._user.name || ''}
                 autocomplete="name"
                 required
@@ -398,24 +407,24 @@ export class UserProfileView extends LitElement {
 
             <md-outlined-text-field
               name="email"
-              label="E-mail principal"
+              label=${this._i18n.t('profile.email')}
               .value=${this._user.email || ''}
               type="email"
               disabled
-              supporting-text="O e-mail é utilizado para identificação da conta."
+              supporting-text=${this._i18n.t('profile.emailHelper')}
             ></md-outlined-text-field>
 
             <md-outlined-text-field
               name="role"
-              label="Cargo / Função"
+              label=${this._i18n.t('profile.roleLabel')}
               .value=${this._user.role || ''}
-              placeholder="Ex: Gestor de Fundos, Analista"
+              placeholder=${this._i18n.t('profile.rolePlaceholder')}
             ></md-outlined-text-field>
 
             <div class="full-width">
               <md-outlined-text-field
                 name="phone"
-                label="Telefone / Celular"
+                label=${this._i18n.t('profile.phoneLabel')}
                 .value=${this._user.phone || ''}
                 placeholder="+55 (11) 98765-4321"
                 type="tel"
@@ -425,22 +434,22 @@ export class UserProfileView extends LitElement {
             <div class="full-width">
               <md-outlined-text-field
                 name="bio"
-                label="Biografia / Sobre você"
+                label=${this._i18n.t('profile.bioLabel')}
                 .value=${this._user.bio || ''}
                 type="textarea"
                 rows="3"
-                placeholder="Breve resumo da sua experiência ou áreas de atuação"
+                placeholder=${this._i18n.t('profile.bioPlaceholder')}
               ></md-outlined-text-field>
             </div>
           </div>
 
           <!-- Metadados do Sistema -->
           <dl class="metadata-box">
-            <dt>Membro desde:</dt>
+            <dt>${this._i18n.t('profile.memberSince')}</dt>
             <dd>${sinceDate}</dd>
-            <dt>Autenticação:</dt>
-            <dd>${authService.isLocal() ? 'Provedor Local' : 'Provedor Integrado'}</dd>
-            <dt>ID da Conta:</dt>
+            <dt>${this._i18n.t('profile.authLabel')}</dt>
+            <dd>${authService.isLocal() ? this._i18n.t('profile.localProvider') : this._i18n.t('profile.integratedProvider')}</dd>
+            <dt>${this._i18n.t('profile.accountIdLabel')}</dt>
             <dd><code>${this._user.id}</code></dd>
           </dl>
 
@@ -449,14 +458,14 @@ export class UserProfileView extends LitElement {
             <div class="action-group">
               <md-filled-button type="submit" ?disabled=${this._busy}>
                 <md-icon slot="icon">save</md-icon>
-                Salvar alterações
+                ${this._i18n.t('profile.saveChanges')}
               </md-filled-button>
 
               ${authService.supports('changePassword')
                 ? html`
                     <md-outlined-button type="button" @click=${navigateToChangePassword}>
                       <md-icon slot="icon">password</md-icon>
-                      Alterar senha
+                      ${this._i18n.t('profile.changePassword')}
                     </md-outlined-button>
                   `
                 : ''}
@@ -469,7 +478,7 @@ export class UserProfileView extends LitElement {
                 style="--md-text-button-label-text-color: var(--md-sys-color-error, #b91c1c);"
               >
                 <md-icon slot="icon">logout</md-icon>
-                Sair da conta
+                ${this._i18n.t('profile.logout')}
               </md-text-button>
             </div>
           </div>

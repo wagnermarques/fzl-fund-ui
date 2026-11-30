@@ -1,4 +1,5 @@
 import { LitElement, html, css } from 'lit'
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Versão do app (de package.json, injetada em build por vite.config.js) —
  *  útil para saber, ao dar suporte a alguém, exatamente qual versão do PWA
@@ -12,8 +13,13 @@ export class AppVersion extends LitElement {
     }
   `
 
+  constructor() {
+    super()
+    this._i18n = new I18nController(this)
+  }
+
   render() {
-    return html`<span title="Versão do app">v${__APP_VERSION__}</span>`
+    return html`<span title=${this._i18n.t('shell.versionTitle')}>v${__APP_VERSION__}</span>`
   }
 }
 

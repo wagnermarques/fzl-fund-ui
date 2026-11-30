@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { navigateHome } from '../router.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /** Exibida quando o hash não casa com nenhuma rota — em vez de cair
  *  silenciosamente na home, mostra o endereço pedido e um caminho de volta. */
@@ -34,13 +35,14 @@ export class NotFoundView extends LitElement {
   constructor() {
     super()
     this.path = ''
+    this._i18n = new I18nController(this)
   }
 
   render() {
     return html`
-      <h1>Página não encontrada</h1>
-      <p>Não existe nada no endereço <code>#/${this.path}</code>.</p>
-      <md-filled-button @click=${navigateHome}>Ir para o início</md-filled-button>
+      <h1>${this._i18n.t('shell.notFoundHeading')}</h1>
+      <p>${this._i18n.t('shell.notFoundPrefix')}<code>#/${this.path}</code>${this._i18n.t('shell.notFoundSuffix')}</p>
+      <md-filled-button @click=${navigateHome}>${this._i18n.t('shell.goHome')}</md-filled-button>
     `
   }
 }

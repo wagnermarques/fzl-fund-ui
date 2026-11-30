@@ -149,6 +149,7 @@ export class ConfigLanguageView extends LitElement {
 
   render() {
     const supportedLocales = i18nService.getSupportedLocales()
+    const dir = i18nService.getDirection()
     const now = new Date()
 
     return html`
@@ -158,11 +159,11 @@ export class ConfigLanguageView extends LitElement {
 
       <h1>${i18nService.t('nav.language')}</h1>
       <p class="hint">
-        Selecione o idioma de preferência para a interface da aplicação e seus componentes.
+        ${i18nService.t('language.intro')}
       </p>
 
       <fieldset>
-        <legend id="lang-legend">Idiomas disponíveis</legend>
+        <legend id="lang-legend">${i18nService.t('language.selectorLegend')}</legend>
         <div class="language-list" role="radiogroup" aria-labelledby="lang-legend">
           ${supportedLocales.map(
             (loc) => html`
@@ -183,18 +184,26 @@ export class ConfigLanguageView extends LitElement {
       </fieldset>
 
       <div class="preview-card" aria-live="polite">
-        <div class="preview-title">Demonstração de Formatação (${this._locale})</div>
+        <div class="preview-title">${i18nService.t('language.intlHeading')} (${this._locale})</div>
         <div class="preview-item">
-          <span class="preview-label">Data atual:</span>
+          <span class="preview-label">${i18nService.t('language.directionLabel')}:</span>
+          <span class="preview-value">${dir === 'rtl' ? i18nService.t('language.rtl') : i18nService.t('language.ltr')}</span>
+        </div>
+        <div class="preview-item">
+          <span class="preview-label">${i18nService.t('language.intlDate')}:</span>
           <span class="preview-value">${i18nService.formatDate(now, { dateStyle: 'long' })}</span>
         </div>
         <div class="preview-item">
-          <span class="preview-label">Moeda:</span>
+          <span class="preview-label">${i18nService.t('language.intlNumber')}:</span>
+          <span class="preview-value">${i18nService.formatNumber(12345.67)}</span>
+        </div>
+        <div class="preview-item">
+          <span class="preview-label">${i18nService.t('language.intlCurrency')}:</span>
           <span class="preview-value">${i18nService.formatCurrency(1234.5, 'BRL')}</span>
         </div>
         <div class="preview-item">
-          <span class="preview-label">Mensagem:</span>
-          <span class="preview-value">${i18nService.t('auth.welcome', { name: 'Wagner' })}</span>
+          <span class="preview-label">${i18nService.t('auth.welcome', { name: 'Wagner' })}</span>
+          <span class="preview-value">${i18nService.t('language.currentLabel')}: ${this._locale}</span>
         </div>
       </div>
     `

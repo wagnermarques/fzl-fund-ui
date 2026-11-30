@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { consentService } from '../services/consent-service.js'
 import { appConfig } from '../app-config.js'
+import { I18nController } from '../services/i18n-controller.js'
 
 /**
  * Config > Privacidade — Gestão de consentimento (LGPD / GDPR / Google Consent Mode v2).
@@ -123,6 +124,7 @@ export class ConfigPrivacyView extends LitElement {
   constructor() {
     super()
     this._consent = consentService.get()
+    this._i18n = new I18nController(this)
   }
 
   connectedCallback() {
@@ -136,16 +138,16 @@ export class ConfigPrivacyView extends LitElement {
   }
 
   _statusText() {
-    if (this._consent === 'granted') return 'Você autorizou a medição de uso.'
-    if (this._consent === 'denied') return 'Você recusou a medição de uso. Nenhum dado é enviado.'
-    return 'Você ainda não respondeu. Enquanto isso, nenhum dado é enviado.'
+    if (this._consent === 'granted') return this._i18n.t('privacy.statusGranted')
+    if (this._consent === 'denied') return this._i18n.t('privacy.statusDenied')
+    return this._i18n.t('privacy.statusUnanswered')
   }
 
   _getCmpProvider() {
     const cmp = appConfig.config?.analytics?.cmp
-    if (cmp === 'cookiebot') return 'Cookiebot CMP (Certificado Google)'
-    if (cmp === 'custom') return 'CMP Personalizada (Open Source)'
-    return 'Nativo Lit (LGPD Art. 8º)'
+    if (cmp === 'cookiebot') return this._i18n.t('privacy.cmpCookiebot')
+    if (cmp === 'custom') return this._i18n.t('privacy.cmpCustom')
+    return this._i18n.t('privacy.cmpInternal')
   }
 
   _openCookiebot() {
@@ -158,144 +160,139 @@ export class ConfigPrivacyView extends LitElement {
     const isCookiebot = appConfig.config?.analytics?.cmp === 'cookiebot' || (typeof window !== 'undefined' && Boolean(window.Cookiebot))
 
     return html`
-      <h1>Privacidade e Consentimento</h1>
-      <p class="breadcrumb">Config &gt; Privacidade</p>
+      <h1>${this._i18n.t('privacy.heading')}</h1>
+      <p class="breadcrumb">${this._i18n.t('nav.configDrawer')} &gt; ${this._i18n.t('nav.privacyDrawer')}</p>
 
       <div class="cmp-badge">
-        <span>Gestão de Consentimento: ${this._getCmpProvider()}</span>
+        <span>${this._i18n.t('privacy.cmpBadgePrefix')} ${this._getCmpProvider()}</span>
       </div>
 
       <div class="card">
         <label>
-          Permitir medição de uso (Google Analytics 4)
+          ${this._i18n.t('privacy.analyticsToggleLabel')}
           <md-switch
             ?selected=${this._consent === 'granted'}
             @change=${(e) => consentService.set(e.target.selected ? 'granted' : 'denied')}
           ></md-switch>
         </label>
         <p class="hint">
-          ${this._statusText()} A medição registra quais telas do aplicativo são acessadas
-          para subsidiar melhorias de ergonomia — nunca o conteúdo confidencial da sua conta.
-          Ao desligar, todos os cookies de telemetria deste aplicativo são apagados imediatamente.
+          ${this._statusText()} ${this._i18n.t('privacy.analyticsDetail')}
           ${this.privacyUrl
-            ? html`<br /><a href=${this.privacyUrl} target="_blank" rel="noopener">Política de privacidade completa</a>`
+            ? html`<br /><a href=${this.privacyUrl} target="_blank" rel="noopener">${this._i18n.t('privacy.fullPolicy')}</a>`
             : ''}
         </p>
 
         ${isCookiebot
           ? html`
               <div class="cookiebot-box">
-                <span style="font-size: 0.85rem;">Gerenciar categorias detalhadas via Cookiebot:</span>
+                <span style="font-size: 0.85rem;">${this._i18n.t('privacy.cookiebotManage')}</span>
                 <md-outlined-button type="button" @click=${this._openCookiebot}>
-                  Abrir Cookiebot
+                  ${this._i18n.t('privacy.cookiebotOpen')}
                 </md-outlined-button>
               </div>
             `
           : ''}
       </div>
 
-      <h2>Declaração de Cookies e Armazenamento Local</h2>
+      <h2>${this._i18n.t('privacy.cookiesHeading')}</h2>
       <p class="hint">
-        Em conformidade com o princípio da transparência da LGPD, listamos abaixo os itens
-        de armazenamento utilizados por este aplicativo:
+        ${this._i18n.t('privacy.cookiesHint')}
       </p>
 
       <div class="cookie-table-container">
         <table>
           <thead>
             <tr>
-              <th>Identificador</th>
-              <th>Tipo</th>
-              <th>Categoria</th>
-              <th>Duração</th>
-              <th>Finalidade</th>
+              <th>${this._i18n.t('privacy.colIdentifier')}</th>
+              <th>${this._i18n.t('privacy.colType')}</th>
+              <th>${this._i18n.t('privacy.colCategory')}</th>
+              <th>${this._i18n.t('privacy.colDuration')}</th>
+              <th>${this._i18n.t('privacy.colPurpose')}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><code>_ga</code>, <code>_ga_*</code></td>
-              <td>Cookie</td>
-              <td>Estatísticas</td>
-              <td>2 anos</td>
-              <td>Métricas anônimas agregadas de navegação no GA4 (Consent Mode v2).</td>
+              <td>${this._i18n.t('privacy.typeCookie')}</td>
+              <td>${this._i18n.t('privacy.catStats')}</td>
+              <td>${this._i18n.t('privacy.dur2Years')}</td>
+              <td>${this._i18n.t('privacy.purpGa')}</td>
             </tr>
             <tr>
               <td><code>*:auth:session</code></td>
-              <td>LocalStorage</td>
-              <td>Essencial</td>
-              <td>Sessão</td>
-              <td>Mantém o token de autenticação e a sessão do usuário conectado.</td>
+              <td>${this._i18n.t('privacy.typeLocalStorage')}</td>
+              <td>${this._i18n.t('privacy.catEssential')}</td>
+              <td>${this._i18n.t('privacy.durSession')}</td>
+              <td>${this._i18n.t('privacy.purpAuth')}</td>
             </tr>
             <tr>
               <td><code>*:a11y:preferences</code></td>
-              <td>LocalStorage</td>
-              <td>Preferências</td>
-              <td>Persistente</td>
-              <td>Armazena a escolha de tema (claro/escuro/alto contraste) e tamanho do texto.</td>
+              <td>${this._i18n.t('privacy.typeLocalStorage')}</td>
+              <td>${this._i18n.t('privacy.catPreferences')}</td>
+              <td>${this._i18n.t('privacy.durPersistent')}</td>
+              <td>${this._i18n.t('privacy.purpA11y')}</td>
             </tr>
             <tr>
               <td><code>*:i18n:locale</code></td>
-              <td>LocalStorage</td>
-              <td>Preferências</td>
-              <td>Persistente</td>
-              <td>Guarda a seleção de idioma e direção de escrita da interface.</td>
+              <td>${this._i18n.t('privacy.typeLocalStorage')}</td>
+              <td>${this._i18n.t('privacy.catPreferences')}</td>
+              <td>${this._i18n.t('privacy.durPersistent')}</td>
+              <td>${this._i18n.t('privacy.purpI18n')}</td>
             </tr>
             <tr>
               <td><code>*:consent:analytics</code></td>
-              <td>LocalStorage</td>
-              <td>Essencial</td>
-              <td>Persistente</td>
-              <td>Registra sua escolha de consentimento para não perguntar repetidamente.</td>
+              <td>${this._i18n.t('privacy.typeLocalStorage')}</td>
+              <td>${this._i18n.t('privacy.catEssential')}</td>
+              <td>${this._i18n.t('privacy.durPersistent')}</td>
+              <td>${this._i18n.t('privacy.purpConsent')}</td>
             </tr>
             <tr>
               <td><code>*:organization:config</code></td>
-              <td>LocalStorage</td>
-              <td>Preferências</td>
-              <td>Persistente</td>
-              <td>Preserva customizações corporativas da organização (marca e cores).</td>
+              <td>${this._i18n.t('privacy.typeLocalStorage')}</td>
+              <td>${this._i18n.t('privacy.catPreferences')}</td>
+              <td>${this._i18n.t('privacy.durPersistent')}</td>
+              <td>${this._i18n.t('privacy.purpOrg')}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h2>Permissões OAuth2 e Acesso à Nuvem Pessoal (Menor Privilégio)</h2>
+      <h2>${this._i18n.t('privacy.oauthHeading')}</h2>
       <p class="hint">
-        Quando o aplicativo utiliza autenticação federada (Google / Microsoft) ou envio opcional de
-        documentos pelo seletor (<code>&lt;fzl-document-picker&gt;</code>), solicitamos apenas as
-        permissões mínimas necessárias para cada operação:
+        ${this._i18n.t('privacy.oauthIntroPrefix')}<code>&lt;fzl-document-picker&gt;</code>${this._i18n.t('privacy.oauthIntroSuffix')}
       </p>
 
       <div class="cookie-table-container">
         <table>
           <thead>
             <tr>
-              <th>Recurso / Fluxo</th>
-              <th>Escopo OAuth2 Utilizado</th>
-              <th>Dados Acessados</th>
-              <th>Garantia de Privacidade</th>
+              <th>${this._i18n.t('privacy.colFeature')}</th>
+              <th>${this._i18n.t('privacy.colScope')}</th>
+              <th>${this._i18n.t('privacy.colData')}</th>
+              <th>${this._i18n.t('privacy.colGuarantee')}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Login Social (Google)</td>
+              <td>${this._i18n.t('privacy.oauthGoogleFeature')}</td>
               <td><code>openid profile email</code></td>
-              <td>Nome, e-mail e foto do perfil</td>
-              <td>Não solicita nem acessa nenhum arquivo do Google Drive no login padrão.</td>
+              <td>${this._i18n.t('privacy.oauthGoogleData')}</td>
+              <td>${this._i18n.t('privacy.oauthGoogleGuarantee')}</td>
             </tr>
             <tr>
-              <td>Envio de Documentos (Google Drive / Docs)</td>
+              <td>${this._i18n.t('privacy.oauthDriveFeature')}</td>
               <td><code>https://www.googleapis.com/auth/drive.file</code></td>
-              <td>Somente arquivos e pastas criados pelo app ou escolhidos pelo usuário</td>
+              <td>${this._i18n.t('privacy.oauthDriveData')}</td>
               <td>
-                <strong>Sem acesso ao restante do Drive:</strong> o aplicativo não consegue listar,
-                ler, alterar ou apagar arquivos pré-existentes na sua conta pessoal.
+                <strong>${this._i18n.t('privacy.oauthDriveGuaranteeStrong')}</strong>
+                ${this._i18n.t('privacy.oauthDriveGuaranteeRest')}
               </td>
             </tr>
             <tr>
-              <td>Login Social e Documentos (Microsoft Entra / OneDrive)</td>
-              <td><code>User.Read</code> (login) / <code>Files.ReadWrite</code> (upload opcional)</td>
-              <td>Perfil básico na entrada; envio para pasta configurada quando autorizado</td>
-              <td>Permissões de escrita na nuvem são solicitadas apenas quando a integração de documentos é utilizada.</td>
+              <td>${this._i18n.t('privacy.oauthMsFeature')}</td>
+              <td><code>User.Read</code> / <code>Files.ReadWrite</code></td>
+              <td>${this._i18n.t('privacy.oauthMsData')}</td>
+              <td>${this._i18n.t('privacy.oauthMsGuarantee')}</td>
             </tr>
           </tbody>
         </table>

@@ -61,6 +61,12 @@ export const SHELL_EVENTS = {
   'webrtc:peer-disconnected': '{ peerId, reason } — par remoto WebRTC desconectado',
   'webrtc:data-received': '{ topic, data, senderId } — payload recebido via RTCDataChannel',
   'webrtc:error': '{ error } — erro de mídia, sinalização ou conexão WebRTC',
+  'invite:created': '{ invitation, url } — convite criado e pronto para envio',
+  'invite:received': '{ invitation } — convite recebido pelo usuário ou conhecido localmente',
+  'invite:accepted': '{ invitation, user, redirectTo } — convite aceito',
+  'invite:declined': '{ invitation, user, reason } — convite recusado',
+  'invite:revoked': '{ invitation, user } — convite cancelado pelo remetente',
+  'invite:error': '{ action, error } — erro no fluxo de convites',
 }
 
 function requireKnown(name, where) {
@@ -227,4 +233,10 @@ export function bridgeWakeLock(events, wakeLock) {
 export function bridgeWebRtc(events, webrtc) {
   if (!webrtc?.subscribe) return () => {}
   return webrtc.subscribe(({ type, ...detail }) => events.emit(`webrtc:${type}`, detail))
+}
+
+/** invite:* a partir do inviteService. */
+export function bridgeInvites(events, invites) {
+  if (!invites?.subscribe) return () => {}
+  return invites.subscribe(({ type, ...detail }) => events.emit(`invite:${type}`, detail))
 }

@@ -35,6 +35,8 @@ export default {
     webPush: 'Web Push',
     language: 'Language',
     organization: 'Organization',
+    invites: 'Invitations',
+    invite: 'Invitation',
     notFound: 'Page not found',
   },
   nav: {
@@ -63,6 +65,7 @@ export default {
     webrtc: 'WebRTC & P2P Calls',
     webrtcDrawer: 'Audio, Video & WebRTC',
     webrtcDrawerShort: 'WebRTC & Calls',
+    invites: 'Invitations',
   },
   shell: {
     skipToContent: 'Skip to content',
@@ -185,6 +188,7 @@ export default {
     socialError: 'Social authentication error.',
     socialNotConfigured: 'Social sign-in with {provider} is not configured in this app.',
     genericError: 'Could not complete the request.',
+    invitePendingNotice: 'Sign in or create an account to respond to your pending invite — you will return to it automatically.',
   },
   profile: {
     notLoggedInTitle: 'My Account',
@@ -559,5 +563,19 @@ export default {
   },
   clock: {
     ariaLabel: 'System clock',
+  },
+  invites: {
+    heading: 'Invitations',
+    subtitle: 'Create personal invites or shareable links and track your received and sent invitations.',
+    acceptHeading: 'Respond to invitation',
+    acceptSubtitle: 'Review the invitation details below before accepting or declining.',
+    signInHint: 'Sign in to see invitations sent to your account and track the ones you created.',
+    statusAccepted: 'Invitation accepted.',
+    statusDeclined: 'Invitation declined.',
+    statusRevoked: 'Invitation revoked.',
+    statusResent: 'Invitation resent.',
+    notificationTitle: 'New invitation: {purpose}',
+    notificationBody: 'Sent by {inviter}',
+    acceptedNotificationTitle: 'Your invitation was accepted',
   },
 }

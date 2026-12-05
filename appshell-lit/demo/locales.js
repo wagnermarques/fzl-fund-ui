@@ -70,6 +70,20 @@ export const demoCatalogs = {
         compDocsLink: 'Componentes',
         compDocsSuffix: '.',
       },
+      invites: {
+        purposes: {
+          workspaceMember: 'Membro da área de trabalho',
+          documentReview: 'Revisão de documento',
+          webrtcCall: 'Sala de vídeo / WebRTC',
+        },
+        roles: {
+          viewer: 'Leitor',
+          editor: 'Editor',
+          admin: 'Administrador',
+          reviewer: 'Revisor',
+          approver: 'Aprovador',
+        },
+      },
     },
   },
   'en-US': {
@@ -143,6 +157,20 @@ export const demoCatalogs = {
         compDocsLink: 'Components',
         compDocsSuffix: '.',
       },
+      invites: {
+        purposes: {
+          workspaceMember: 'Workspace Member',
+          documentReview: 'Document Review',
+          webrtcCall: 'Video / WebRTC Room',
+        },
+        roles: {
+          viewer: 'Viewer',
+          editor: 'Editor',
+          admin: 'Administrator',
+          reviewer: 'Reviewer',
+          approver: 'Approver',
+        },
+      },
     },
   },
   'es-ES': {
@@ -215,6 +243,20 @@ export const demoCatalogs = {
         compDocsPrefix: 'La documentación viva de cada componente — en funcionamiento, con controles, código y especificación — está en ',
         compDocsLink: 'Componentes',
         compDocsSuffix: '.',
+      },
+      invites: {
+        purposes: {
+          workspaceMember: 'Miembro del espacio de trabajo',
+          documentReview: 'Revisión de documento',
+          webrtcCall: 'Sala de video / WebRTC',
+        },
+        roles: {
+          viewer: 'Lector',
+          editor: 'Editor',
+          admin: 'Administrador',
+          reviewer: 'Revisor',
+          approver: 'Aprobador',
+        },
       },
     },
   },

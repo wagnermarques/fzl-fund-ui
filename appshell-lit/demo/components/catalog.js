@@ -19,6 +19,7 @@ import webPushDoc from '../../../docs/components/web-push.md?raw'
 import avatarUploadDoc from '../../../docs/components/avatar-upload.md?raw'
 import geoExplorerDoc from '../../../docs/components/geo-explorer.md?raw'
 import formDoc from '../../../docs/components/form.md?raw'
+import sliderDoc from '../../../docs/components/slider.md?raw'
 import dataGridDoc from '../../../docs/components/data-grid.md?raw'
 import readerMarkBarDoc from '../../../docs/components/reader-mark-bar.md?raw'
 import documentReaderDoc from '../../../docs/components/document-reader.md?raw'
@@ -33,6 +34,22 @@ import richTextEditorDoc from '../../../docs/components/rich-text-editor.md?raw'
 import webrtcCallDoc from '../../../docs/components/webrtc-call.md?raw'
 import webrtcDeviceCheckDoc from '../../../docs/components/webrtc-device-check.md?raw'
 import webrtcDataChannelDoc from '../../../docs/components/webrtc-data-channel.md?raw'
+import inviteComposerDoc from '../../../docs/components/invite-composer.md?raw'
+import inviteAcceptDoc from '../../../docs/components/invite-accept.md?raw'
+import inviteManagerDoc from '../../../docs/components/invite-manager.md?raw'
+import calendarDoc from '../../../docs/components/calendar.md?raw'
+import miniCalendarDoc from '../../../docs/components/mini-calendar.md?raw'
+import availabilityGridDoc from '../../../docs/components/availability-grid.md?raw'
+import googleDocEditorDoc from '../../../docs/components/google-doc-editor.md?raw'
+
+function demoLocalDateKey(offsetDays = 0) {
+  const now = new Date()
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays, 12, 0, 0, 0)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
 
 /** Categorias taxonômicas para classificação dos Web Components do ecossistema FZL. */
 export const componentCategories = [
@@ -655,7 +672,7 @@ export const catalog = [
     name: 'Formulário & Controles de Entrada',
     icon: 'edit_note',
     summary:
-      'Formulário orquestrador inspirado no dijit/form/Form e controles básicos (_FormWidget: text-input, number-input, select, checkbox) com validação e serialização de dados.',
+      'Formulário orquestrador inspirado no dijit/form/Form e controles básicos (_FormWidget: text-input, number-input, select, checkbox, slider) com validação e serialização de dados.',
     doc: formDoc,
     slotText: '<fzl-text-input name="exemplo" label="Campo de Exemplo" placeholder="Digite algo..." required></fzl-text-input>',
     implementations: [
@@ -666,6 +683,38 @@ export const catalog = [
         packageName: '@fzl/webcomponents-lit',
         manifest: litManifest,
         load: () => import('@fzl/webcomponents-lit/form'),
+      },
+    ],
+  },
+  {
+    id: 'slider',
+    category: 'forms',
+    name: 'Slider (Controle Deslizante)',
+    icon: 'tune',
+    summary:
+      'Controle deslizante acessível inspirado no dijit/form/Slider para uso dentro de formulários (<fzl-form> e <form> nativo) ou de forma avulsa (ex.: opacidade de camadas em mapas), com orientação horizontal/vertical, botões typematic −/+ e régua de marcações.',
+    doc: sliderDoc,
+    initialValues: {
+      label: 'Opacidade da camada',
+      min: 5,
+      max: 80,
+      step: 5,
+      value: 35,
+      suffix: '%',
+      orientation: 'horizontal',
+      'show-value': true,
+      'show-buttons': true,
+      'show-ticks': true,
+      'tick-labels': '5%, 25%, 50%, 80%',
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-slider',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/slider'),
       },
     ],
   },
@@ -1093,6 +1142,320 @@ export const catalog = [
         packageName: '@fzl/webcomponents-lit',
         manifest: litManifest,
         load: () => import('@fzl/webcomponents-lit/webrtc-data-channel'),
+      },
+    ],
+  },
+  {
+    id: 'invite-composer',
+    category: 'system',
+    categories: ['system', 'mobile'],
+    name: 'Invite Composer',
+    icon: 'person_add',
+    summary:
+      'Gerador padronizado de convites multi-finalidade (nominais via Contact Picker ou links compartilháveis single/multi-uso) com WhatsApp, Telegram, E-mail, Web Share API e QR Code SVG offline.',
+    doc: inviteComposerDoc,
+    initialValues: {
+      purpose: 'workspace-member',
+      'resource-id': 'ws-alpha',
+      'resource-name': 'Fundo Alpha Multiestratégia',
+      mode: 'personal',
+      'allow-mode-switch': true,
+      'allow-multi-use': true,
+      'allow-contact-picker': true,
+      'show-qr': true,
+      purposes: JSON.stringify([
+        {
+          id: 'workspace-member',
+          label: 'Membro da área de trabalho',
+          defaultRole: 'editor',
+          roles: [
+            { value: 'viewer', label: 'Leitor' },
+            { value: 'editor', label: 'Editor' },
+            { value: 'admin', label: 'Administrador' },
+          ],
+        },
+        {
+          id: 'webrtc-call',
+          label: 'Sala de vídeo WebRTC',
+          requireAuthToAccept: false,
+          allowMultiUse: true,
+          defaultTtlHours: 2,
+        },
+      ]),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-invite-composer',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/invite-composer'),
+      },
+    ],
+  },
+  {
+    id: 'invite-accept',
+    category: 'system',
+    name: 'Invite Accept',
+    icon: 'mark_email_read',
+    summary:
+      'Cartão de visualização e resposta a convites (#/convite/:token) com suporte a fluxos autenticados ou link de convidado, checagem de e-mail nominal e aceite/recusa.',
+    doc: inviteAcceptDoc,
+    initialValues: {
+      token: 'demo-token-fzl',
+      'require-auth': false,
+      'strict-email-match': 'warn',
+      invitation: JSON.stringify({
+        id: 'inv-demo-1',
+        token: 'demo-token-fzl',
+        purpose: 'webrtc-call',
+        resourceId: 'sala-comite',
+        resourceName: 'Comitê de Investimentos Q4',
+        role: 'Participante',
+        mode: 'link',
+        inviter: { id: 'usr-1', name: 'Ana Gestora', email: 'ana@fzlcapital.com.br' },
+        message: 'Participe da revisão trimestral do fundo às 15h.',
+        status: 'pending',
+        maxUses: 0,
+        usesCount: 1,
+        createdAt: '2026-12-01T12:00:00.000Z',
+        expiresAt: '2099-12-31T23:59:59.000Z',
+        requireAuthToAccept: false,
+      }),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-invite-accept',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/invite-accept'),
+      },
+    ],
+  },
+  {
+    id: 'invite-manager',
+    category: 'system',
+    name: 'Invite Manager',
+    icon: 'inbox',
+    summary:
+      'Painel com abas Recebidos e Enviados, filtros por status e finalidade, cópia de link, reenvio e revogação de convites.',
+    doc: inviteManagerDoc,
+    initialValues: {
+      'active-tab': 'received',
+      'status-filter': 'all',
+      'show-new-button': true,
+      received: JSON.stringify([
+        {
+          id: 'rec-1',
+          token: 'tok-rec-1',
+          purpose: 'workspace-member',
+          resourceName: 'Comitê Renda Fixa',
+          role: 'editor',
+          mode: 'personal',
+          inviter: { id: 'u-1', name: 'Carlos Diretor', email: 'carlos@fzl.com.br' },
+          invitee: { email: 'voce@fzl.com.br' },
+          status: 'pending',
+          maxUses: 1,
+          usesCount: 0,
+          createdAt: '2026-12-01T10:00:00.000Z',
+        },
+      ]),
+      sent: JSON.stringify([
+        {
+          id: 'sent-1',
+          token: 'tok-sent-1',
+          purpose: 'webrtc-call',
+          resourceName: 'Sala de Alinhamento',
+          mode: 'link',
+          inviter: { id: 'u-self', name: 'Você' },
+          status: 'pending',
+          maxUses: 10,
+          usesCount: 3,
+          createdAt: '2026-12-02T09:00:00.000Z',
+        },
+      ]),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-invite-manager',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/invite-manager'),
+      },
+    ],
+  },
+  {
+    id: 'calendar',
+    category: 'data',
+    categories: ['data', 'forms'],
+    name: 'Calendar (Agenda & Tarefas)',
+    icon: 'calendar_month',
+    summary:
+      'Calendário estilo Google Calendar para tasktodayapp e apps colaborativos: visualizações Dia, 3 Dias, Semana, Sem. Útil, Mês e Agenda, eventos sobrepostos, tarefas marcáveis e backlog sem horário.',
+    doc: calendarDoc,
+    initialValues: {
+      view: 'week',
+      date: demoLocalDateKey(0),
+      'kind-filter': 'all',
+      'show-sidebar': true,
+      'show-unscheduled-tasks': true,
+      'show-completed-tasks': true,
+      editable: true,
+      items: JSON.stringify([
+        {
+          id: 'cal-1',
+          kind: 'event',
+          title: 'Daily TaskToday & Alinhamento',
+          start: `${demoLocalDateKey(0)}T09:00`,
+          end: `${demoLocalDateKey(0)}T09:45`,
+          calendarId: 'meetings',
+          meetingUrl: 'https://meet.example.com/tasktoday',
+        },
+        {
+          id: 'cal-2',
+          kind: 'event',
+          title: 'Revisão de Portfólio (Sobreposta)',
+          start: `${demoLocalDateKey(0)}T09:30`,
+          end: `${demoLocalDateKey(0)}T10:30`,
+          calendarId: 'work',
+          location: 'Sala 3B',
+        },
+        {
+          id: 'cal-3',
+          kind: 'task',
+          title: 'Publicar build PWA do AppShell',
+          start: `${demoLocalDateKey(0)}T11:00`,
+          end: `${demoLocalDateKey(0)}T12:00`,
+          calendarId: 'work',
+          priority: 'high',
+          completed: false,
+        },
+        {
+          id: 'cal-4',
+          kind: 'task',
+          title: 'Conferir checklist de segurança (Hoje)',
+          start: demoLocalDateKey(0),
+          calendarId: 'deadlines',
+          priority: 'urgent',
+          completed: false,
+        },
+        {
+          id: 'cal-5',
+          kind: 'event',
+          title: 'Sprint de Validação TaskTodayApp',
+          start: demoLocalDateKey(0),
+          end: demoLocalDateKey(2),
+          allDay: true,
+          calendarId: 'personal',
+        },
+        {
+          id: 'cal-6',
+          kind: 'task',
+          title: 'Documentar novos Web Components (Backlog)',
+          calendarId: 'work',
+          priority: 'high',
+          completed: false,
+        },
+        {
+          id: 'cal-7',
+          kind: 'task',
+          title: 'Organizar metas da semana (Backlog)',
+          calendarId: 'personal',
+          priority: 'medium',
+          completed: false,
+        },
+      ]),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-calendar',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/calendar'),
+      },
+    ],
+  },
+  {
+    id: 'mini-calendar',
+    category: 'data',
+    name: 'Mini Calendar',
+    icon: 'date_range',
+    summary:
+      'Seletor mensal compacto com navegação por teclado (grid ARIA), destaque do dia atual e indicadores visuais de eventos e tarefas.',
+    doc: miniCalendarDoc,
+    initialValues: {
+      value: demoLocalDateKey(0),
+      indicators: JSON.stringify({
+        [demoLocalDateKey(0)]: { events: 2, tasks: 2, pendingTasks: 2 },
+        [demoLocalDateKey(1)]: { events: 1, tasks: 1, pendingTasks: 0 },
+      }),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-mini-calendar',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/mini-calendar'),
+      },
+    ],
+  },
+  {
+    id: 'availability-grid',
+    category: 'data',
+    name: 'Availability Grid',
+    icon: 'grid_on',
+    summary:
+      'Grade interativa de disponibilidade semanal com pincéis (disponível, preferencial, indisponível), ações rápidas e modo mapa de calor.',
+    doc: availabilityGridDoc,
+    initialValues: {
+      mode: 'edit',
+      'active-state': 'available',
+      'include-weekend': true,
+      'show-quick-actions': true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-lit-availability-grid',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/availability-grid'),
+      },
+    ],
+  },
+  {
+    id: 'google-doc-editor',
+    category: 'reader',
+    categories: ['reader', 'forms'],
+    name: 'Google Doc Editor',
+    icon: 'description',
+    summary:
+      'Vinculador e visualizador de documentos do Google Docs com extração automática de ID, abertura segura, cópia de URL e pré-visualização embutida.',
+    doc: googleDocEditorDoc,
+    initialValues: {
+      mode: 'card',
+      title: 'Ata de Comitê FZL',
+      description: 'Documento colaborativo vinculado ao ecossistema Google Docs.',
+      'allow-url-edit': true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-google-doc-editor',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/google-doc-editor'),
       },
     ],
   },

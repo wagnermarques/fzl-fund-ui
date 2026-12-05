@@ -25,6 +25,7 @@ describe('Components Infrastructure & Dijit Data Model', () => {
     expect(customElements.get('fzl-number-input')).toBeDefined();
     expect(customElements.get('fzl-select')).toBeDefined();
     expect(customElements.get('fzl-checkbox')).toBeDefined();
+    expect(customElements.get('fzl-slider')).toBeDefined();
     expect(customElements.get('fzl-data-grid')).toBeDefined();
     expect(customElements.get('developers-view')).toBeDefined();
   });
@@ -75,6 +76,7 @@ describe('Components Infrastructure & Dijit Data Model', () => {
       <fzl-text-input name="ticker" value="FZL11"></fzl-text-input>
       <fzl-number-input name="price" value="105"></fzl-number-input>
       <fzl-checkbox name="active" checked></fzl-checkbox>
+      <fzl-slider name="opacity" min="5" max="80" step="5" value="35"></fzl-slider>
     `;
     document.body.appendChild(form);
 
@@ -82,12 +84,14 @@ describe('Components Infrastructure & Dijit Data Model', () => {
     expect(values.ticker).toBe('FZL11');
     expect(Number(values.price)).toBe(105);
     expect(values.active).toBe(true);
+    expect(Number(values.opacity)).toBe(35);
 
-    form.setValues({ ticker: 'NEW11', price: 200, active: false });
+    form.setValues({ ticker: 'NEW11', price: 200, active: false, opacity: 75 });
     const updated = form.getValues();
     expect(updated.ticker).toBe('NEW11');
     expect(Number(updated.price)).toBe(200);
     expect(updated.active).toBe(false);
+    expect(Number(updated.opacity)).toBe(75);
 
     document.body.removeChild(form);
   });

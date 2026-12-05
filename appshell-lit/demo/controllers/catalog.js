@@ -9,6 +9,9 @@ import cloudUploadDoc from '../../../docs/controllers/cloud-upload.md?raw'
 import personalCloudDocsDoc from '../../../docs/controllers/personal-cloud-docs.md?raw'
 import docxReaderDoc from '../../../docs/controllers/docx-reader.md?raw'
 import webrtcDoc from '../../../docs/controllers/webrtc.md?raw'
+import inviteDoc from '../../../docs/controllers/invite.md?raw'
+import calendarCtrlDoc from '../../../docs/controllers/calendar.md?raw'
+import localeCtrlDoc from '../../../docs/controllers/locale.md?raw'
 
 export { overviewDoc }
 
@@ -138,6 +141,39 @@ export const controllers = [
     summary:
       'W3C Perfect Negotiation, mídia local/remota, compartilhamento de tela (replaceTrack), sinalização plugável e RTCDataChannel.',
     doc: webrtcDoc,
+  },
+  {
+    id: 'invite',
+    name: 'FzlInviteController',
+    group: 'data',
+    parent: 'base',
+    icon: 'person_add',
+    isNew: true,
+    summary:
+      'Gestão reativa de convites multi-finalidade (nominais e links compartilháveis), aceitação/recusa/revogação e compartilhamento multi-canal.',
+    doc: inviteDoc,
+  },
+  {
+    id: 'calendar',
+    name: 'FzlCalendarController',
+    group: 'data',
+    parent: 'base',
+    icon: 'calendar_month',
+    isNew: true,
+    summary:
+      'Estado de calendário multi-visão (Dia, Semana, Mês, Agenda), vinculação reativa a FzlStore, filtros de origem/tipo/busca, backlog de tarefas e cálculo de sobreposições.',
+    doc: calendarCtrlDoc,
+  },
+  {
+    id: 'locale',
+    name: 'FzlLocaleController',
+    group: 'foundation',
+    parent: 'base',
+    icon: 'translate',
+    isNew: true,
+    summary:
+      'Sincroniza automaticamente locale (pt-BR, en-US, es-ES), direção RTL/LTR e formatadores Intl com [lang] e fzl:locale-change.',
+    doc: localeCtrlDoc,
   },
 ]
 

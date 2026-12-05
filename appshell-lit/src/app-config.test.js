@@ -471,4 +471,70 @@ describe('validateAppConfig — webrtc (opt-in)', () => {
   })
 })
 
+describe('validateAppConfig — invites (opt-in)', () => {
+  it('aceita invites desabilitado ou habilitado com finalidades e papéis válidos', () => {
+    expect(() => validateAppConfig({ invites: false })).not.toThrow()
+    expect(() =>
+      validateAppConfig({
+        backends: { api: { url: 'https://api.test' } },
+        invites: {
+          enabled: true,
+          backend: 'api',
+          basePath: '/api/invites',
+          routePrefix: 'convite',
+          defaultTtlHours: 48,
+          allowMultiUseLinks: true,
+          channels: ['copy', 'whatsapp', 'qr'],
+          strictEmailMatch: 'warn',
+          purposes: {
+            'workspace-member': {
+              label: 'Membro',
+              roles: [{ value: 'viewer' }, { value: 'editor' }],
+              defaultRole: 'editor',
+            },
+          },
+        },
+      }),
+    ).not.toThrow()
+  })
+
+  it('recusa opções inválidas ou backend inexistente em invites', () => {
+    expect(() => validateAppConfig({ invites: 'sim' })).toThrow(/"invites" deve ser um objeto ou boolean/)
+    expect(() => validateAppConfig({ invites: { unknownOpt: 1 } })).toThrow(/invites: "unknownOpt"/)
+    expect(() => validateAppConfig({ invites: { basePath: 'invites' } })).toThrow(/deve começar com \//)
+    expect(() => validateAppConfig({ invites: { channels: ['fax'] } })).toThrow(/não reconhece "fax"/)
+    expect(() =>
+      validateAppConfig({ backends: {}, invites: { enabled: true, backend: 'missing' } }),
+    ).toThrow(/não está em "backends"/)
+  })
+
+  it('mergeAppConfig mescla invites.purposes e permite desligar com false/null', () => {
+    const file = {
+      invites: {
+        enabled: true,
+        defaultTtlHours: 72,
+        purposes: { a: { label: 'A' } },
+      },
+    }
+    expect(
+      mergeAppConfig({ invites: { purposes: { b: { label: 'B' } } } }, file).invites,
+    ).toEqual({
+      enabled: true,
+      defaultTtlHours: 72,
+      purposes: { a: { label: 'A' }, b: { label: 'B' } },
+    })
+    expect(mergeAppConfig({ invites: false }, file).invites).toBe(false)
+    expect(mergeAppConfig({ invites: null }, file).invites).toBeNull()
+  })
+
+  it('sobrescreve invites.basePath via VITE_APPSHELL_INVITES_BASE_PATH', () => {
+    const { config, sources } = applyEnvOverrides(
+      { invites: { enabled: true, basePath: '/invites' } },
+      { VITE_APPSHELL_INVITES_BASE_PATH: '/v2/invites' },
+    )
+    expect(config.invites.basePath).toBe('/v2/invites')
+    expect(sources['invites.basePath']).toBe('VITE_APPSHELL_INVITES_BASE_PATH')
+  })
+})
+
 

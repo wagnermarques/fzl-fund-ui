@@ -23,6 +23,7 @@ O componente `<fzl-form>` atua como orquestrador de controles de entrada de dado
 * **`<fzl-number-input>` (`NumberTextBox` / `CurrencyTextBox`)**: Campo numérico e monetário com prefixo/sufixo ("R$ ", "%"), limites (`min`/`max`), passo (`step`) e botões de incremento/decremento acelerados por pressão contínua via `FzlTypematicController`.
 * **`<fzl-select>` (`Select` / `FilteringSelect`)**: Dropdown estilizável com suporte a lista de opções (`options`) e slotted `<option>`.
 * **`<fzl-checkbox>` (`CheckBox`)**: Caixa de seleção acessível com rótulo clicável.
+* **`<fzl-slider>` (`HorizontalSlider` / `VerticalSlider`)**: Controle deslizante acessível para uso tanto dentro de `<fzl-form>` / `<form>` nativo quanto de forma autônoma (ex.: controle de opacidade de camada, zoom ou volume), com botões typematic `−`/`+`, régua de marcas (`show-ticks`/`tick-labels`) e suporte RTL.
 
 ---
 
@@ -60,6 +61,17 @@ O componente `<fzl-form>` atua como orquestrador de controles de entrada de dado
     name="termos"
     label="Concordo com as políticas de privacidade"
   ></fzl-checkbox>
+
+  <fzl-slider
+    name="opacidade"
+    label="Opacidade padrão do mapa"
+    min="5"
+    max="80"
+    step="5"
+    value="35"
+    suffix="%"
+    show-buttons
+  ></fzl-slider>
 
   <button type="submit">Enviar Dados</button>
 </fzl-form>

@@ -35,19 +35,82 @@ flowchart LR
 - [ADR-008: Arquitetura de Acessibilidade (WCAG 2.2 / LBI), Leitor de Texto em Voz Alta (TTS) e Catálogo de Widgets](./architecture/008-accessibility-architecture-and-widgets.md)
 - [ADR-009: Testabilidade de Acessibilidade (Accessibility Testability), ARC Toolkit e Normas Regulatórias (WCAG 2.2, WAI-ARIA 1.2, LBI)](./architecture/009-accessibility-testability-and-arc-toolkit.md)
 - [ADR-010: Arquitetura Opt-In de WebRTC (Áudio, Vídeo, Tela e P2P `RTCDataChannel`)](./architecture/010-webrtc-opt-in-architecture.md)
+- [ADR-011: Opt-In Multi-Purpose User Invitations Architecture](./architecture/011-user-invitations-opt-in-architecture.md)
 
 ### Feature Roadmaps & Planning (`docs/roadmap/`)
 - [Internationalization (i18n) & Localization (l10n) Roadmap](./roadmap/i18n-roadmap.md)
 
 ### Integration Guides (`docs/guides/`)
 - [Consuming `<fzl-*>` Widgets in Host Applications (Angular, React, Vue, Plain HTML)](./guides/host-integration.md)
+- [Migrar Dados do Usuário e CRUD Local-First](./guides/migrar-para-user-data-e-crud.md)
+- [User Invitations — Opt-In AppShell & Web Components Guide](./guides/user-invitations.md)
 - [AppShell Deployment, Release Strategy & Rollback Guide](../appshell-lit/documentation/deploy.md)
 
-### Controllers (`docs/controllers/`)
+### Reactive Controllers (`docs/controllers/` & Overview)
+- [Extensible Reactive Controllers Overview (`@fzl/webcomponents-lit/controllers`)](./components/controllers.md)
+- [`FzlBaseController` — Base Lifecycle & Headless Subscriptions](./controllers/base.md)
+- [`FzlLocaleController` — Reactive i18n & RTL Direction Controller](./controllers/locale.md)
+- [`FzlUserDataController` — Per-User IndexedDB / Storage Isolation](./controllers/user-data.md)
+- [`FzlCrudBaseController` — Local-First Multi-Source CRUD & Sync](./controllers/crud-base.md)
+- [`FzlDataGridController` — Store-Bound Grid State, Sorting, Filtering & CSV](./controllers/data-grid.md)
+- [`FzlCalendarController` — Google Calendar–Style Tasks & Events Controller](./controllers/calendar.md)
+- [`FzlBookmarksController` — Reactive Bookmarks & Notes Controller](./controllers/bookmarks.md)
+- [`FzlSocialAuthController` — Google GIS & Microsoft Entra Auth Controller](./controllers/social-auth.md)
+- [`FzlCloudUploadController` — Multi-Provider Cloud Upload Controller](./controllers/cloud-upload.md)
+- [`FzlPersonalCloudDocsController` — Personal Google Drive / OneDrive Sync](./controllers/personal-cloud-docs.md)
+- [`FzlDocxReaderController` — Native OOXML `.docx` Reader Controller](./controllers/docx-reader.md)
 - [`FzlWebRtcController` — Controller Reativo WebRTC & Sinalização Plugável](./controllers/webrtc.md)
+- [`FzlInviteController` — Reactive Multi-Purpose Invitations Controller](./controllers/invite.md)
 
 ### Component Specifications (`docs/components/`)
 - [Component Specification Template (`_template.md`)](./components/_template.md)
+
+#### Forms & Controls
+- [`<fzl-button>` — Push Button Control (Lit, ES6, Angular)](./components/button.md)
+- [`<fzl-form>` — Form Orchestrator & Controls (`text-input`, `number-input`, `select`, `checkbox`)](./components/form.md)
+- [`<fzl-slider>` — Range Slider Control (Standalone & Form-Associated)](./components/slider.md)
+- [`<fzl-rich-text-editor>` — Rich Text & Table WYSIWYG Editor](./components/rich-text-editor.md)
+
+#### Data, Scheduling & Maps
+- [`<fzl-data-grid>` — Enterprise Store-Bound Data Grid (Lit, ES6, Angular)](./components/data-grid.md)
+- [`<fzl-card-list>` — Reorderable Card List & Accordion Cards (Lit, ES6, Angular)](./components/card-list.md)
+- [`<fzl-calendar>` — Google Calendar–Style Tasks & Events Workspace](./components/calendar.md)
+- [`<fzl-mini-calendar>` — Compact Monthly Date Picker with Indicators](./components/mini-calendar.md)
+- [`<fzl-lit-availability-grid>` — Weekly Availability Matrix & Heatmap](./components/availability-grid.md)
+- [`<fzl-geo-explorer>` — IBGE Territorial Mesh & GIS Map Explorer](./components/geo-explorer.md)
+
+#### Reading & Documents
+- [`<fzl-document-reader>` — Multi-Format Reader (`.pdf`, `.docx`, Markdown, Text)](./components/document-reader.md)
+- [`<fzl-google-doc-editor>` — Google Docs Linker, Previewer & Content Injector](./components/google-doc-editor.md)
+- [`<fzl-reader-chapterview>` — Chapter Chip / Study View Control (Lit, ES6)](./components/reader-chapterview.md)
+- [`<fzl-reader-mark-bar>` — Reading Progress & Verse Selection Bar](./components/reader-mark-bar.md)
+
+#### Mobile, Media & Files
+- [`<fzl-contact-picker>` — W3C Contact Picker API & vCard Fallback](./components/contact-picker.md)
+- [`<fzl-camera-capture>` — Photo/Video Camera Capture Widget](./components/camera-capture.md)
+- [`<fzl-audio-capture>` — Audio Recorder & Waveform Capture Widget](./components/audio-capture.md)
+- [`<fzl-interview-transcriber>` — Qualitative Research Audio & Transcription Suite](./components/interview-transcriber.md)
+- [`<fzl-document-picker>` — Native File / Document Selector](./components/document-picker.md)
+- [`<fzl-file-manager>` — Cloud / Local File Manager Widget](./components/file-manager.md)
+- [`<fzl-avatar-upload>` — User Avatar Image Upload & Cropper](./components/avatar-upload.md)
+
+#### Real-Time Communication (WebRTC)
 - [`<fzl-webrtc-call>` — Chamada Áudio/Vídeo, Compartilhamento de Tela & Chat P2P](./components/webrtc-call.md)
 - [`<fzl-webrtc-device-check>` — Diagnóstico de Câmera, Microfone & STUN/ICE](./components/webrtc-device-check.md)
 - [`<fzl-webrtc-data-channel>` — Canal de Dados, JSON & Transferência P2P de Arquivos](./components/webrtc-data-channel.md)
+
+#### Navigation, System & User Invitations
+- [`<fzl-crumb>` — Hierarchical Breadcrumb Navigation (Lit, ES6, Angular)](./components/crumb.md)
+- [`<nav-accordion>` — Accessible Side Drawer Accordion Section](./components/nav-accordion.md)
+- [`<app-header>` — AppShell Responsive Header Shell Component](./components/app-header.md)
+- [`<app-footer>` — AppShell Footer Shell Component](./components/app-footer.md)
+- [`<app-clock>` — Tabular Locale Clock Component](./components/app-clock.md)
+- [`<app-version>` — Build Version Indicator Component](./components/app-version.md)
+- [`<connection-status>` — Live Network Online/Offline Status Banner](./components/connection-status.md)
+- [`<consent-banner>` — GDPR / LGPD Privacy Consent Banner](./components/consent-banner.md)
+- [`<user-status>` — Authenticated User Session Menu](./components/user-status.md)
+- [`<web-push>` — Web Push Opt-In Subscription Control](./components/web-push.md)
+- [`<fzl-social-login>` — Google / Microsoft OAuth Sign-In Widget](./components/social-login.md)
+- [`<fzl-invite-composer>` — Multi-Purpose User Invitation Composer](./components/invite-composer.md)
+- [`<fzl-invite-accept>` — Invitation Preview, Auth Handoff & Acceptance Card](./components/invite-accept.md)
+- [`<fzl-invite-manager>` — Received & Sent Invitations Dashboard](./components/invite-manager.md)

@@ -24,6 +24,7 @@ import { analyticsService } from '../services/analytics-service.js'
 import { authService } from '../services/auth-service.js'
 import { accessibilityService } from '../services/accessibility-service.js'
 import { consentService } from '../services/consent-service.js'
+import { inviteService } from '../services/invite-service.js'
 import { organizationService } from '../services/organization-service.js'
 import { pushService } from '../services/push-service.js'
 import { wakeLockService } from '../services/wake-lock-service.js'
@@ -43,6 +44,8 @@ import {
   navigateToConfigPrivacy,
   navigateToConfigBackend,
   navigateToConfigLanguage,
+  navigateToInvites,
+  navigateToInvite,
   navigateToLogin,
   navigateToSignup,
 } from '../router.js'
@@ -65,6 +68,8 @@ const SHELL_ROUTE_TITLE_KEYS = {
   'config-web-push': 'routes.webPush',
   'config-idioma': 'routes.language',
   'config-organizacao': 'routes.organization',
+  convites: 'routes.invites',
+  convite: 'routes.invite',
   [NOT_FOUND]: 'routes.notFound',
 }
 
@@ -270,7 +275,22 @@ export class AppShell extends LitElement {
       },
       { routes: this.routes },
     )
-    this._unsubscribeAuth = authService.subscribe((user) => (this._user = user))
+    this._unsubscribeAuth = authService.subscribe((user, reason) => {
+      const prevUser = this._user
+      this._user = user
+      if (user && !prevUser && inviteService.isConfigured()) {
+        const pending = inviteService.getPendingInvite()
+        if (
+          pending?.token &&
+          (this._route?.name === 'conta' ||
+            this._route?.name === 'conta-entrar' ||
+            this._route?.name === 'conta-cadastro' ||
+            reason === 'external')
+        ) {
+          navigateToInvite(pending.token)
+        }
+      }
+    })
     this._unsubscribeOrg = organizationService.subscribe((cfg) => (this._orgConfig = cfg))
     this._unsubscribeI18nTitle = i18nService.subscribe(() => {
       setDocumentTitle(this._routeTitle(this._route), this.title)
@@ -598,6 +618,14 @@ export class AppShell extends LitElement {
           <div slot="headline">${this._i18n.t('nav.accountMenuItem')}</div>
           <div slot="supporting-text">${this._user.email}</div>
         </md-list-item>
+        ${inviteService.isConfigured() && inviteService.getConfig()?.showInDrawer !== false
+          ? html`
+              <md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToInvites)}>
+                <md-icon slot="start">mail</md-icon>
+                ${this._i18n.t('nav.invites')}
+              </md-list-item>
+            `
+          : ''}
         <md-list-item type="button" @click=${() => this._selectDrawerItem(() => authService.signOut())}>
           <md-icon slot="start">logout</md-icon>
           ${this._i18n.t('auth.logout')}
@@ -826,6 +854,18 @@ export class AppShell extends LitElement {
         return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
       case 'config-web-push':
         return html`<config-web-push-view></config-web-push-view>`
+      case 'convites':
+        if (inviteService.isConfigured()) {
+          import('./invites-view.js')
+          return html`<invites-view></invites-view>`
+        }
+        return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
+      case 'convite':
+        if (inviteService.isConfigured()) {
+          import('./invite-accept-view.js')
+          return html`<invite-accept-view .token=${this._route.params?.token ?? ''}></invite-accept-view>`
+        }
+        return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
       case NOT_FOUND:
       default:
         return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`

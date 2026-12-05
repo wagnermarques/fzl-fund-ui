@@ -35,6 +35,8 @@ export default {
     webPush: 'Web Push',
     language: 'Idioma',
     organization: 'Organización',
+    invites: 'Invitaciones',
+    invite: 'Invitación',
     notFound: 'Página no encontrada',
   },
   nav: {
@@ -63,6 +65,7 @@ export default {
     webrtc: 'WebRTC y Llamadas P2P',
     webrtcDrawer: 'Audio, Video y WebRTC',
     webrtcDrawerShort: 'WebRTC y Llamadas',
+    invites: 'Invitaciones',
   },
   shell: {
     skipToContent: 'Ir al contenido',
@@ -185,6 +188,7 @@ export default {
     socialError: 'Error en la autenticación social.',
     socialNotConfigured: 'El inicio de sesión social con {provider} no está configurado en esta aplicación.',
     genericError: 'No se pudo completar la operación.',
+    invitePendingNotice: 'Inicia sesión o crea tu cuenta para responder a la invitación pendiente — volverás automáticamente a ella.',
   },
   profile: {
     notLoggedInTitle: 'Mi Cuenta',
@@ -559,5 +563,19 @@ export default {
   },
   clock: {
     ariaLabel: 'Reloj del sistema',
+  },
+  invites: {
+    heading: 'Invitaciones',
+    subtitle: 'Crea invitaciones nominales o enlaces compartibles y gestiona invitaciones recibidas y enviadas.',
+    acceptHeading: 'Responder a la invitación',
+    acceptSubtitle: 'Revisa los detalles de la invitación antes de aceptar o rechazar.',
+    signInHint: 'Inicia sesión para ver tus invitaciones recibidas y dar seguimiento a las enviadas.',
+    statusAccepted: 'Invitación aceptada.',
+    statusDeclined: 'Invitación rechazada.',
+    statusRevoked: 'Invitación cancelada.',
+    statusResent: 'Invitación reenviada.',
+    notificationTitle: 'Nueva invitación: {purpose}',
+    notificationBody: 'Enviada por {inviter}',
+    acceptedNotificationTitle: 'Tu invitación fue aceptada',
   },
 }

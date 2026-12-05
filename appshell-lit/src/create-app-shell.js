@@ -12,12 +12,14 @@ import {
   validateSocialAuth,
   validateWakeLock,
   validateWebRtc,
+  validateInvites,
 } from './app-config.js'
 import { accessibilityService } from './services/accessibility-service.js'
 import { authService, validateAuthProvider } from './services/auth-service.js'
 import { backend, backendService } from './services/backend-service.js'
 import { consentService } from './services/consent-service.js'
 import { i18nService } from './services/i18n-service.js'
+import { inviteService } from './services/invite-service.js'
 import { networkService } from './services/network-service.js'
 import { notificationService } from './services/notification-service.js'
 import { organizationService } from './services/organization-service.js'
@@ -28,6 +30,7 @@ import {
   SHELL_EVENTS,
   bridgeAuth,
   bridgeBackends,
+  bridgeInvites,
   bridgeNetwork,
   bridgeNotifications,
   bridgeOrganization,
@@ -245,6 +248,7 @@ export function validateConfig(config) {
     socialAuth = undefined,
     wakeLock = undefined,
     webrtc = undefined,
+    invites = undefined,
     on = {},
     debug = false,
   } = config
@@ -290,6 +294,7 @@ export function validateConfig(config) {
     socialAuth: validateSocialAuth(socialAuth, 'createAppShell'),
     wakeLock: validateWakeLock(wakeLock, 'createAppShell'),
     webrtc: validateWebRtc(webrtc, 'createAppShell'),
+    invites: validateInvites(invites, 'createAppShell'),
     on: validateListeners(on),
     debug,
   }
@@ -314,6 +319,7 @@ function connectEvents({ on, debug }) {
     bridgeOrganization(shellEvents, organizationService),
     bridgeWakeLock(shellEvents, wakeLockService),
     bridgeWebRtc(shellEvents, webrtcService),
+    bridgeInvites(shellEvents, inviteService),
     bridgeBackends(shellEvents, backendService),
     // Checagem de saúde dos backends quando faz sentido de novo: a rede
     // voltou (sempre) ou o app voltou ao primeiro plano (no máximo a cada
@@ -377,6 +383,7 @@ export function createAppShell(config) {
     socialAuth,
     wakeLock,
     webrtc,
+    invites,
     on,
     debug,
   } = validateConfig({ ...merged, push: withPushBackend(merged?.push) })
@@ -406,6 +413,7 @@ export function createAppShell(config) {
   pushService.use(push)
   wakeLockService.use(wakeLock)
   webrtcService.use(webrtc)
+  inviteService.use(invites)
   backendService.checkAll({ force: true })
 
   const shell = document.createElement('app-shell')

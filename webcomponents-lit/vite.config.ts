@@ -18,6 +18,7 @@ export default defineConfig({
         'avatar-upload': resolve(__dirname, 'src/components/avatar-upload/avatar-upload.component.ts'),
         'geo-map': resolve(__dirname, 'src/components/geo/geo-map.component.ts'),
         'geo-explorer': resolve(__dirname, 'src/components/geo/geo-explorer.component.ts'),
+        slider: resolve(__dirname, 'src/components/form/slider.component.ts'),
         form: resolve(__dirname, 'src/components/form/form.component.ts'),
         'data-grid': resolve(__dirname, 'src/components/grid/data-grid.component.ts'),
         'reader-mark-bar': resolve(__dirname, 'src/components/reader/reader-mark-bar.component.ts'),
@@ -36,6 +37,12 @@ export default defineConfig({
         'webrtc-call': resolve(__dirname, 'src/components/webrtc/webrtc-call.component.ts'),
         'webrtc-device-check': resolve(__dirname, 'src/components/webrtc/webrtc-device-check.component.ts'),
         'webrtc-data-channel': resolve(__dirname, 'src/components/webrtc/webrtc-data-channel.component.ts'),
+        invite: resolve(__dirname, 'src/components/invite/index.ts'),
+        'invite-composer': resolve(__dirname, 'src/components/invite/invite-composer.component.ts'),
+        'invite-accept': resolve(__dirname, 'src/components/invite/invite-accept.component.ts'),
+        'invite-manager': resolve(__dirname, 'src/components/invite/invite-manager.component.ts'),
+        calendar: resolve(__dirname, 'src/components/calendar/index.ts'),
+        'mini-calendar': resolve(__dirname, 'src/components/calendar/calendar-mini.component.ts'),
         'controllers': resolve(__dirname, 'src/controllers/index.ts')
       },
       formats: ['es']

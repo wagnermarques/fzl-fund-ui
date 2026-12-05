@@ -69,8 +69,15 @@ export const notificationService = {
     return notifications.filter((n) => !n.read).length
   },
 
-  add(userId, { title, body = '' }) {
-    const item = { id: crypto.randomUUID(), title, body, read: false, createdAt: new Date().toISOString() }
+  add(userId, { title, body = '', href = '' }) {
+    const item = {
+      id: crypto.randomUUID(),
+      title,
+      body,
+      ...(href ? { href } : {}),
+      read: false,
+      createdAt: new Date().toISOString(),
+    }
     write(userId, [item, ...read(userId)])
     addListeners.forEach((fn) => fn(item, userId))
     return item

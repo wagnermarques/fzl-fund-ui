@@ -1,11 +1,13 @@
 import { LitElement, html, css } from 'lit'
 import { authService } from '../services/auth-service.js'
+import { inviteService } from '../services/invite-service.js'
 import { I18nController } from '../services/i18n-controller.js'
 import {
   navigateHome,
   navigateToAccount,
   navigateToChangePassword,
   navigateToForgotPassword,
+  navigateToInvite,
   navigateToLogin,
   navigateToSignup,
 } from '../router.js'
@@ -106,6 +108,14 @@ export class AuthView extends LitElement {
       color: var(--md-sys-color-primary);
       word-break: break-all;
     }
+    .invite-banner {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--md-sys-color-primary-container, #eaddff);
+      color: var(--md-sys-color-on-primary-container, #21005d);
+      font-size: 0.875rem;
+    }
   `
 
   constructor() {
@@ -167,7 +177,7 @@ export class AuthView extends LitElement {
       switch (screen) {
         case 'signup':
           await authService.signUp(data)
-          navigateHome()
+          this._navigateAfterAuth()
           break
         case 'forgot':
           this._done = await authService.requestPasswordReset({ email: data.email })
@@ -181,7 +191,7 @@ export class AuthView extends LitElement {
           break
         default:
           await authService.signIn(data)
-          navigateHome()
+          this._navigateAfterAuth()
       }
     } catch (err) {
       this._error = err.message
@@ -238,6 +248,7 @@ export class AuthView extends LitElement {
           label=${this._i18n.t('auth.email')}
           type="email"
           autocomplete="email"
+          .value=${pendingInvite?.email || ''}
           required
         ></md-outlined-text-field>
         ${this._renderError()}
@@ -360,13 +371,22 @@ export class AuthView extends LitElement {
     `
   }
 
+  _navigateAfterAuth() {
+    const pending = inviteService.isConfigured() ? inviteService.getPendingInvite() : null
+    if (pending?.token) {
+      navigateToInvite(pending.token)
+      return
+    }
+    navigateHome()
+  }
+
   async _handleSocialSuccess(e) {
     const { provider, user, credential, accessToken } = e.detail
     this._error = null
     this._busy = true
     try {
       await authService.signInWithSocial({ provider, user, credential, accessToken })
-      navigateHome()
+      this._navigateAfterAuth()
     } catch (err) {
       this._error = err.message
       this._busy = false
@@ -384,11 +404,16 @@ export class AuthView extends LitElement {
     }
     const signup = screen === 'signup' && authService.supports('signUp')
     const socialAuth = authService.getSocialAuthConfig()
+    const pendingInvite = inviteService.isConfigured() ? inviteService.getPendingInvite() : null
     return html`
       <h1>${signup ? this._i18n.t('auth.createAccountHeading') : this._i18n.t('auth.login')}</h1>
       <p class="subtitle">
         ${signup ? this._i18n.t('auth.signupSubtitle') : this._i18n.t('auth.signinSubtitle')}
       </p>
+
+      ${pendingInvite
+        ? html`<p class="invite-banner" role="status">${this._i18n.t('auth.invitePendingNotice')}</p>`
+        : ''}
 
       ${authService.supports('signInWithSocial') && socialAuth.enabled !== false
         ? html`<fzl-social-login
@@ -426,6 +451,7 @@ export class AuthView extends LitElement {
           label=${this._i18n.t('auth.email')}
           type="email"
           autocomplete="email"
+          .value=${pendingInvite?.email || ''}
           required
         ></md-outlined-text-field>
         ${signup ? this._passwordField() : this._passwordField({ autocomplete: 'current-password', hint: false })}

@@ -88,6 +88,48 @@ createAppShell({
   i18n: {
     catalogs: demoCatalogs,
   },
+  invites: {
+    enabled: true,
+    defaultTtlHours: 72,
+    allowMultiUseLinks: true,
+    showInDrawer: true,
+    purposes: {
+      'workspace-member': {
+        labelKey: 'demo.invites.purposes.workspaceMember',
+        icon: 'group_add',
+        roles: [
+          { value: 'viewer', labelKey: 'demo.invites.roles.viewer' },
+          { value: 'editor', labelKey: 'demo.invites.roles.editor' },
+          { value: 'admin', labelKey: 'demo.invites.roles.admin' },
+        ],
+        defaultRole: 'editor',
+        requireAuthToAccept: true,
+        strictEmailMatch: 'warn',
+        resolveRedirect: () => '#/developers',
+      },
+      'document-review': {
+        labelKey: 'demo.invites.purposes.documentReview',
+        icon: 'rate_review',
+        roles: [
+          { value: 'reviewer', labelKey: 'demo.invites.roles.reviewer' },
+          { value: 'approver', labelKey: 'demo.invites.roles.approver' },
+        ],
+        defaultRole: 'reviewer',
+        requireAuthToAccept: true,
+        strictEmailMatch: 'warn',
+        resolveRedirect: () => '#/componentes/document-reader',
+      },
+      'webrtc-call': {
+        labelKey: 'demo.invites.purposes.webrtcCall',
+        icon: 'video_call',
+        requireAuthToAccept: false,
+        allowMultiUse: true,
+        defaultTtlHours: 2,
+        channels: ['copy', 'whatsapp', 'telegram', 'qr', 'native'],
+        resolveRedirect: () => '#/config/webrtc',
+      },
+    },
+  },
   headerActions: () => html`<demo-locale-switcher></demo-locale-switcher>`,
   // Documentação viva e playground dos web components (demo/components/).
   routes: [
@@ -332,5 +374,11 @@ createAppShell({
     'webrtc:peer-disconnected': ({ peerId }) => console.log(`[demo] WebRTC peer desconectado: ${peerId ?? '-'}`),
     'webrtc:data-received': ({ channel, kind }) => console.log(`[demo] WebRTC dados recebidos (${channel ?? 'default'}/${kind ?? 'text'})`),
     'webrtc:error': ({ error }) => console.log(`[demo] WebRTC erro (${error?.name}: ${error?.message})`),
+    'invite:created': ({ invitation, url }) => console.log(`[demo] Convite criado (${invitation.purpose}): ${url}`),
+    'invite:received': ({ invitation }) => console.log(`[demo] Convite recebido (${invitation.purpose})`),
+    'invite:accepted': ({ invitation, redirectTo }) => console.log(`[demo] Convite aceito (${invitation.purpose}) -> ${redirectTo ?? ''}`),
+    'invite:declined': ({ invitation }) => console.log(`[demo] Convite recusado (${invitation.purpose})`),
+    'invite:revoked': ({ invitation }) => console.log(`[demo] Convite revogado (${invitation.id})`),
+    'invite:error': ({ action, error }) => console.log(`[demo] Erro em convite (${action}):`, error),
   },
 })

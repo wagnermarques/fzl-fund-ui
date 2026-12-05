@@ -334,6 +334,12 @@ const SHELL_ROUTE_CRUMB_KEYS = {
   'config-web-push': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.webPush' }],
   'config-idioma': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.language' }],
   'config-organizacao': [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.config' }, { labelKey: 'routes.organization' }],
+  convites: [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.account', href: '#/conta' }, { labelKey: 'routes.invites' }],
+  convite: [
+    { labelKey: 'crumb.home', href: '#/' },
+    { labelKey: 'routes.invites', href: '#/convites' },
+    { labelKey: 'routes.invite' },
+  ],
   [NOT_FOUND]: [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.notFound' }],
 }
 

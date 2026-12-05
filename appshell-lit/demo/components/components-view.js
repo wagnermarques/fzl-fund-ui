@@ -924,6 +924,28 @@ export class ComponentDocsView extends LitElement {
       .stage > nav-accordion {
         width: 100%;
       }
+      .stage > fzl-slider:not([orientation='vertical']) {
+        width: 100%;
+        max-width: 560px;
+      }
+      .stage > fzl-invite-composer,
+      .stage > fzl-invite-accept,
+      .stage > fzl-invite-manager {
+        width: 100%;
+        max-width: 720px;
+      }
+      .stage > fzl-calendar {
+        width: 100%;
+        height: 680px;
+      }
+      .stage > fzl-mini-calendar {
+        width: 100%;
+        max-width: 320px;
+      }
+      .stage > fzl-lit-availability-grid,
+      .stage > fzl-google-doc-editor {
+        width: 100%;
+      }
       .status {
         min-height: 1.5em;
         margin: 8px 0 0;
@@ -1150,6 +1172,13 @@ export class ComponentDocsView extends LitElement {
     }
     if (event.type === 'fzl-click' && event.currentTarget.localName === 'fzl-reader-chapterview') {
       this._values = { ...this._values, selected: !this._values.selected }
+    }
+    if (
+      event.type === 'fzl-change' &&
+      event.detail?.value !== undefined &&
+      event.currentTarget.localName === 'fzl-slider'
+    ) {
+      this._values = { ...this._values, value: String(event.detail.value) }
     }
     const detail = event.detail
       ? Object.entries(event.detail)

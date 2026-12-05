@@ -85,6 +85,14 @@ export const shellRoutes = [
     name: 'config-organizacao',
     match: (segments) => pattern('config/organizacao')(segments) ?? pattern('config/organization')(segments),
   },
+  {
+    name: 'convites',
+    match: (segments) => pattern('convites')(segments) ?? pattern('invites')(segments),
+  },
+  {
+    name: 'convite',
+    match: (segments) => pattern('convite/:token')(segments) ?? pattern('invite/:token')(segments),
+  },
 ]
 
 // Redirecionamentos de confirmação de e-mail/magic link/reset de senha de
@@ -225,4 +233,12 @@ export function navigateToConfigLanguage() {
 
 export function navigateToConfigOrganization() {
   navigate('config/organizacao')
+}
+
+export function navigateToInvites() {
+  navigate('convites')
+}
+
+export function navigateToInvite(token) {
+  navigate(`convite/${encodeURIComponent(String(token ?? '').trim())}`)
 }

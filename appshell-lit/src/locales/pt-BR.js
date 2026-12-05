@@ -35,6 +35,8 @@ export default {
     webPush: 'Web Push',
     language: 'Idioma',
     organization: 'Organização',
+    invites: 'Convites',
+    invite: 'Convite',
     notFound: 'Página não encontrada',
   },
   nav: {
@@ -63,6 +65,7 @@ export default {
     webrtc: 'WebRTC & Chamadas P2P',
     webrtcDrawer: 'Áudio, Vídeo & WebRTC',
     webrtcDrawerShort: 'WebRTC & Chamadas',
+    invites: 'Convites',
   },
   shell: {
     skipToContent: 'Ir para o conteúdo',
@@ -185,6 +188,7 @@ export default {
     socialError: 'Erro na autenticação social.',
     socialNotConfigured: 'Login social com {provider} não está configurado neste app.',
     genericError: 'Não foi possível concluir a operação.',
+    invitePendingNotice: 'Entre ou crie sua conta para responder ao convite pendente — você voltará automaticamente para ele.',
   },
   profile: {
     notLoggedInTitle: 'Minha Conta',
@@ -559,5 +563,19 @@ export default {
   },
   clock: {
     ariaLabel: 'Relógio do sistema',
+  },
+  invites: {
+    heading: 'Convites',
+    subtitle: 'Crie convites nominais ou links compartilháveis e acompanhe convites recebidos e enviados.',
+    acceptHeading: 'Responder ao convite',
+    acceptSubtitle: 'Revise os detalhes do convite abaixo antes de aceitar ou recusar.',
+    signInHint: 'Entre na sua conta para visualizar seus convites recebidos e acompanhar os enviados.',
+    statusAccepted: 'Convite aceito com sucesso.',
+    statusDeclined: 'Convite recusado.',
+    statusRevoked: 'Convite cancelado.',
+    statusResent: 'Convite reenviado.',
+    notificationTitle: 'Novo convite: {purpose}',
+    notificationBody: 'Enviado por {inviter}',
+    acceptedNotificationTitle: 'Seu convite foi aceito',
   },
 }

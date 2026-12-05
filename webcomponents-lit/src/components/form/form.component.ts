@@ -6,6 +6,7 @@ import './text-input.component';
 import './number-input.component';
 import './select.component';
 import './checkbox.component';
+import './slider.component';
 
 /**
  * Form Container Component inspired by Dijit `dijit/form/Form`.
@@ -31,6 +32,10 @@ export class FzlForm extends FzlWidgetMixin(LitElement) {
         width: 100%;
         box-sizing: border-box;
       }
+
+      ::slotted(fzl-slider) {
+        margin-bottom: var(--_fzl-space-3, 12px);
+      }
     `
   ];
 
@@ -39,7 +44,7 @@ export class FzlForm extends FzlWidgetMixin(LitElement) {
   private _initialValues: Record<string, any> = {};
 
   private _getControlElements(): HTMLElement[] {
-    const selector = 'fzl-text-input, fzl-number-input, fzl-select, fzl-checkbox, input, select, textarea';
+    const selector = 'fzl-text-input, fzl-number-input, fzl-select, fzl-checkbox, fzl-slider, input, select, textarea';
     const light = Array.from(this.querySelectorAll<HTMLElement>(selector));
     const shadow = this.shadowRoot ? Array.from(this.shadowRoot.querySelectorAll<HTMLElement>(selector)) : [];
     return [...light, ...shadow];

@@ -76,6 +76,21 @@ export class UserNotifications extends LitElement {
     menu.open = !menu.open
   }
 
+  _handleNotificationClick(item) {
+    notificationService.markRead(item.id)
+    if (item.href) {
+      const menu = this.renderRoot.querySelector('md-menu')
+      if (menu) menu.open = false
+      if (typeof window !== 'undefined') {
+        if (item.href.startsWith('#')) {
+          window.location.hash = item.href
+        } else {
+          window.location.href = item.href
+        }
+      }
+    }
+  }
+
   render() {
     const unread = this._items.filter((n) => !n.read).length
     const label = unread
@@ -100,7 +115,7 @@ export class UserNotifications extends LitElement {
         ${this._items.length
           ? this._items.map(
               (n) => html`
-                <md-menu-item class=${n.read ? '' : 'unread'} @click=${() => notificationService.markRead(n.id)}>
+                <md-menu-item class=${n.read ? '' : 'unread'} @click=${() => this._handleNotificationClick(n)}>
                   <md-icon slot="start">${n.read ? 'drafts' : 'mail'}</md-icon>
                   <div slot="headline">${n.title}</div>
                   ${n.body ? html`<div slot="supporting-text">${n.body}</div>` : ''}

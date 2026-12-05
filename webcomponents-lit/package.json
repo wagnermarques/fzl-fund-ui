@@ -55,6 +55,10 @@
       "types": "./dist/form.d.ts",
       "import": "./dist/form.js"
     },
+    "./slider": {
+      "types": "./dist/slider.d.ts",
+      "import": "./dist/slider.js"
+    },
     "./data-grid": {
       "types": "./dist/data-grid.d.ts",
       "import": "./dist/data-grid.js"
@@ -122,6 +126,30 @@
     "./webrtc-data-channel": {
       "types": "./dist/webrtc-data-channel.d.ts",
       "import": "./dist/webrtc-data-channel.js"
+    },
+    "./invite": {
+      "types": "./dist/invite.d.ts",
+      "import": "./dist/invite.js"
+    },
+    "./invite-composer": {
+      "types": "./dist/invite-composer.d.ts",
+      "import": "./dist/invite-composer.js"
+    },
+    "./invite-accept": {
+      "types": "./dist/invite-accept.d.ts",
+      "import": "./dist/invite-accept.js"
+    },
+    "./invite-manager": {
+      "types": "./dist/invite-manager.d.ts",
+      "import": "./dist/invite-manager.js"
+    },
+    "./calendar": {
+      "types": "./dist/calendar.d.ts",
+      "import": "./dist/calendar.js"
+    },
+    "./mini-calendar": {
+      "types": "./dist/mini-calendar.d.ts",
+      "import": "./dist/mini-calendar.js"
     },
     "./controllers": {
       "types": "./dist/controllers.d.ts",

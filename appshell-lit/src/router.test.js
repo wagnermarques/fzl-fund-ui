@@ -88,6 +88,10 @@ describe('resolveRoute', () => {
     expect(resolveRoute('#/config/idioma').name).toBe('config-idioma')
     expect(resolveRoute('#/config/organizacao').name).toBe('config-organizacao')
     expect(resolveRoute('#/config/organization').name).toBe('config-organizacao')
+    expect(resolveRoute('#/convites').name).toBe('convites')
+    expect(resolveRoute('#/invites').name).toBe('convites')
+    expect(resolveRoute('#/convite/abc-123')).toMatchObject({ name: 'convite', params: { token: 'abc-123' } })
+    expect(resolveRoute('#/invite/abc-123')).toMatchObject({ name: 'convite', params: { token: 'abc-123' } })
   })
 
   it('devolve not-found em vez de cair na home', () => {

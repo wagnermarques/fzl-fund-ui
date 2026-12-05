@@ -50,6 +50,23 @@ describe('validateConfig', () => {
         keepAwakeDuringCall: false,
         features: { audio: false, video: false, screenShare: false, dataChannel: false },
       },
+      invites: {
+        enabled: false,
+        backend: '',
+        basePath: '/invites',
+        routePrefix: 'convite',
+        defaultTtlHours: 72,
+        allowMultiUseLinks: true,
+        channels: ['copy', 'whatsapp', 'telegram', 'email', 'qr', 'native'],
+        showInDrawer: true,
+        notifyOnReceive: true,
+        strictEmailMatch: 'warn',
+        purposes: {},
+        provider: null,
+        onAccept: null,
+        onDecline: null,
+        onCreate: null,
+      },
       on: {},
       debug: false,
     })
@@ -490,6 +507,33 @@ describe('validateConfig — i18n e drawer labelKey', () => {
     expect(() => validateConfig({ ...base, i18n: 'pt-BR' })).toThrow(/createAppShell: "i18n"/)
     expect(() => validateConfig({ ...base, i18n: { catalogs: [] } })).toThrow(/i18n\.catalogs/)
     expect(() => validateConfig({ ...base, i18n: { supportedLocales: 'pt-BR' } })).toThrow(/i18n\.supportedLocales/)
+  })
+})
+
+describe('validateConfig — invites (opt-in)', () => {
+  it('vem desligado por padrão (opt-in) e aceita purposes com resolveRedirect e hooks', () => {
+    expect(validateConfig(base).invites).toMatchObject({ enabled: false })
+
+    const resolveRedirect = (inv) => `#/sala/${inv.resourceId}`
+    const onAccept = () => {}
+    const active = validateConfig({
+      ...base,
+      invites: {
+        enabled: true,
+        purposes: {
+          'webrtc-call': {
+            label: 'Chamada',
+            requireAuthToAccept: false,
+            resolveRedirect,
+          },
+        },
+        onAccept,
+      },
+    }).invites
+
+    expect(active.enabled).toBe(true)
+    expect(active.purposes['webrtc-call'].resolveRedirect).toBe(resolveRedirect)
+    expect(active.onAccept).toBe(onAccept)
   })
 })
 

@@ -51,6 +51,7 @@ const KNOWN_KEYS = [
   'socialAuth',
   'wakeLock',
   'webrtc',
+  'invites',
   'base',
   'manifest',
   'includeAssets',
@@ -119,6 +120,40 @@ export const WEBRTC_SIGNALING_MODES = ['manual', 'broadcast', 'websocket', 'cust
 
 export const DEFAULT_WEBRTC_ICE_SERVERS = ['stun:stun.l.google.com:19302']
 
+export const INVITES_CHANNELS = ['copy', 'whatsapp', 'telegram', 'email', 'qr', 'native']
+export const INVITES_STRICT_EMAIL_MODES = ['ignore', 'warn', 'block']
+export const INVITES_CONFIG_KEYS = [
+  'enabled',
+  'backend',
+  'basePath',
+  'routePrefix',
+  'defaultTtlHours',
+  'allowMultiUseLinks',
+  'channels',
+  'showInDrawer',
+  'notifyOnReceive',
+  'strictEmailMatch',
+  'purposes',
+]
+export const INVITES_RUNTIME_KEYS = ['provider', 'onAccept', 'onDecline', 'onCreate']
+export const INVITES_PURPOSE_KEYS = [
+  'id',
+  'label',
+  'labelKey',
+  'description',
+  'descriptionKey',
+  'icon',
+  'roles',
+  'defaultRole',
+  'requireAuthToAccept',
+  'strictEmailMatch',
+  'allowMultiUse',
+  'defaultTtlHours',
+  'channels',
+  'defaultRedirect',
+  'resolveRedirect',
+]
+
 export const DEFAULT_MOCK_ORGANIZATION = {
   enabled: true,
   name: 'FZL Capital & Investimentos',
@@ -172,6 +207,7 @@ export const OVERRIDABLE_PATHS = [
   'socialAuth.googleScopes',
   'socialAuth.microsoftScopes',
   'webrtc.signalingUrl',
+  'invites.basePath',
 ]
 
 /** Nomes antigos, aceitos abaixo dos VITE_APPSHELL_*. */
@@ -599,6 +635,157 @@ export function validateWebRtc(webrtc, where = 'createAppShell') {
   }
 }
 
+/** Valida a configuração opt-in de Convites (`invites.enabled` é false por padrão). */
+export function validateInvites(invites, where = 'createAppShell') {
+  const err = (message) => {
+    throw new Error(`${where}: ${message}`)
+  }
+  const isBuildConfig = where === CONFIG_FILE
+  const defaults = () => ({
+    enabled: false,
+    backend: '',
+    basePath: '/invites',
+    routePrefix: 'convite',
+    defaultTtlHours: 72,
+    allowMultiUseLinks: true,
+    channels: [...INVITES_CHANNELS],
+    showInDrawer: true,
+    notifyOnReceive: true,
+    strictEmailMatch: 'warn',
+    purposes: {},
+    ...(isBuildConfig ? {} : { provider: null, onAccept: null, onDecline: null, onCreate: null }),
+  })
+
+  if (invites === undefined || invites === null || invites === false) return defaults()
+  if (invites === true) {
+    return { ...defaults(), enabled: true }
+  }
+  if (!isPlainObject(invites)) {
+    err('"invites" deve ser um objeto ou boolean')
+  }
+
+  const allowedKeys = isBuildConfig
+    ? INVITES_CONFIG_KEYS
+    : [...INVITES_CONFIG_KEYS, ...INVITES_RUNTIME_KEYS]
+  for (const key of Object.keys(invites)) {
+    if (!allowedKeys.includes(key)) {
+      err(`invites: "${key}" não é uma opção conhecida (use ${allowedKeys.map((k) => `"${k}"`).join(', ')})`)
+    }
+  }
+
+  const {
+    enabled = true,
+    backend = '',
+    basePath = '/invites',
+    routePrefix = 'convite',
+    defaultTtlHours = 72,
+    allowMultiUseLinks = true,
+    channels = [...INVITES_CHANNELS],
+    showInDrawer = true,
+    notifyOnReceive = true,
+    strictEmailMatch = 'warn',
+    purposes = {},
+    provider = null,
+    onAccept = null,
+    onDecline = null,
+    onCreate = null,
+  } = invites
+
+  if (typeof enabled !== 'boolean') err('"invites.enabled" deve ser true ou false')
+  if (typeof backend !== 'string') err('"invites.backend" deve ser texto')
+  if (typeof basePath !== 'string') err('"invites.basePath" deve ser texto')
+  if (basePath && !basePath.startsWith('/')) err('"invites.basePath" deve começar com /')
+  if (typeof routePrefix !== 'string' || !routePrefix.trim()) err('"invites.routePrefix" deve ser texto não vazio')
+  if (typeof defaultTtlHours !== 'number' || !Number.isFinite(defaultTtlHours) || defaultTtlHours <= 0) {
+    err('"invites.defaultTtlHours" deve ser número positivo')
+  }
+  if (typeof allowMultiUseLinks !== 'boolean') err('"invites.allowMultiUseLinks" deve ser true ou false')
+  if (typeof showInDrawer !== 'boolean') err('"invites.showInDrawer" deve ser true ou false')
+  if (typeof notifyOnReceive !== 'boolean') err('"invites.notifyOnReceive" deve ser true ou false')
+  if (!INVITES_STRICT_EMAIL_MODES.includes(strictEmailMatch)) {
+    err(`"invites.strictEmailMatch" deve ser ${INVITES_STRICT_EMAIL_MODES.join(', ')}`)
+  }
+  if (!Array.isArray(channels)) err('"invites.channels" deve ser um array')
+  for (const ch of channels) {
+    if (typeof ch !== 'string' || !INVITES_CHANNELS.includes(ch)) {
+      err(`"invites.channels" não reconhece "${ch}"`)
+    }
+  }
+  if (!isPlainObject(purposes)) err('"invites.purposes" deve ser um objeto { [id]: config }')
+
+  const normalizedPurposes = {}
+  for (const [id, rawPurpose] of Object.entries(purposes)) {
+    if (!isPlainObject(rawPurpose)) err(`"invites.purposes.${id}" deve ser um objeto`)
+    for (const pKey of Object.keys(rawPurpose)) {
+      if (!INVITES_PURPOSE_KEYS.includes(pKey)) {
+        err(`invites.purposes.${id}: "${pKey}" não é uma opção conhecida`)
+      }
+      if (isBuildConfig && pKey === 'resolveRedirect') {
+        err(`invites.purposes.${id}: "resolveRedirect" deve ficar no createAppShell() (não em appshell.config.js)`)
+      }
+    }
+    if (rawPurpose.roles !== undefined) {
+      if (!Array.isArray(rawPurpose.roles)) err(`"invites.purposes.${id}.roles" deve ser um array`)
+      for (const role of rawPurpose.roles) {
+        if (!isPlainObject(role) || typeof role.value !== 'string' || !role.value) {
+          err(`Cada entrada em "invites.purposes.${id}.roles" precisa de "value"`)
+        }
+      }
+    }
+    if (
+      rawPurpose.strictEmailMatch !== undefined &&
+      !INVITES_STRICT_EMAIL_MODES.includes(rawPurpose.strictEmailMatch)
+    ) {
+      err(`"invites.purposes.${id}.strictEmailMatch" inválido`)
+    }
+    if (rawPurpose.channels !== undefined) {
+      if (!Array.isArray(rawPurpose.channels)) err(`"invites.purposes.${id}.channels" deve ser array`)
+      for (const ch of rawPurpose.channels) {
+        if (!INVITES_CHANNELS.includes(ch)) err(`"invites.purposes.${id}.channels" não reconhece "${ch}"`)
+      }
+    }
+    if (rawPurpose.resolveRedirect !== undefined && typeof rawPurpose.resolveRedirect !== 'function') {
+      err(`"invites.purposes.${id}.resolveRedirect" deve ser uma função`)
+    }
+    normalizedPurposes[id] = { ...rawPurpose, id: rawPurpose.id || id }
+  }
+
+  if (!isBuildConfig) {
+    if (provider !== null) {
+      if (typeof provider !== 'object') err('"invites.provider" deve ser um objeto')
+      for (const op of ['create', 'resolveToken', 'accept', 'decline', 'revoke']) {
+        if (typeof provider[op] !== 'function') {
+          err(`"invites.provider.${op}" é obrigatório e deve ser função`)
+        }
+      }
+    }
+    for (const [hookName, hookFn] of [
+      ['onAccept', onAccept],
+      ['onDecline', onDecline],
+      ['onCreate', onCreate],
+    ]) {
+      if (hookFn !== null && typeof hookFn !== 'function') {
+        err(`"invites.${hookName}" deve ser uma função`)
+      }
+    }
+  }
+
+  return {
+    enabled: Boolean(enabled),
+    backend: backend.trim(),
+    basePath: basePath || '/invites',
+    routePrefix: routePrefix.trim().replace(/^[/#]+|[/#]+$/g, ''),
+    defaultTtlHours,
+    allowMultiUseLinks,
+    channels: [...channels],
+    showInDrawer,
+    notifyOnReceive,
+    strictEmailMatch,
+    purposes: normalizedPurposes,
+    ...(isBuildConfig ? {} : { provider, onAccept, onDecline, onCreate }),
+  }
+}
+
 /** Valida o appshell.config.js (as opções de acessibilidade ficam com
  *  resolveAccessibility, no defineAppShellConfig). Devolve a própria config. */
 export function validateAppConfig(config) {
@@ -641,6 +828,12 @@ export function validateAppConfig(config) {
   if (config.socialAuth !== undefined) validateSocialAuth(config.socialAuth, CONFIG_FILE)
   if (config.wakeLock !== undefined) validateWakeLock(config.wakeLock, CONFIG_FILE)
   if (config.webrtc !== undefined) validateWebRtc(config.webrtc, CONFIG_FILE)
+  if (config.invites !== undefined) {
+    const validatedInvites = validateInvites(config.invites, CONFIG_FILE)
+    if (validatedInvites.backend && backends && !backends[validatedInvites.backend]) {
+      fail(`"invites.backend" aponta para "${validatedInvites.backend}", que não está em "backends"`)
+    }
+  }
 
   if (share !== undefined) {
     if (typeof share !== 'boolean') {
@@ -851,6 +1044,28 @@ export function mergeAppConfig(config, file = appConfig.config) {
     }
   } else if (config.webrtc === null) {
     merged.webrtc = null
+  }
+  if (config.invites !== null && (file.invites !== undefined || config.invites !== undefined)) {
+    if (config.invites === false || (config.invites === undefined && file.invites === false)) {
+      merged.invites = false
+    } else {
+      const fileInvites = isPlainObject(file.invites) ? file.invites : file.invites ? { enabled: true } : {}
+      const configInvites = isPlainObject(config.invites)
+        ? config.invites
+        : config.invites
+          ? { enabled: true }
+          : {}
+      const nextInvites = { ...fileInvites, ...configInvites }
+      if (isPlainObject(fileInvites.purposes) || isPlainObject(configInvites.purposes)) {
+        nextInvites.purposes = {
+          ...(isPlainObject(fileInvites.purposes) ? fileInvites.purposes : {}),
+          ...(isPlainObject(configInvites.purposes) ? configInvites.purposes : {}),
+        }
+      }
+      merged.invites = nextInvites
+    }
+  } else if (config.invites === null) {
+    merged.invites = null
   }
   return merged
 }

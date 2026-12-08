@@ -187,6 +187,22 @@
       "types": "./dist/mini-calendar.d.ts",
       "import": "./dist/mini-calendar.js"
     },
+    "./share": {
+      "types": "./dist/share.d.ts",
+      "import": "./dist/share.js"
+    },
+    "./share-dialog": {
+      "types": "./dist/share-dialog.d.ts",
+      "import": "./dist/share-dialog.js"
+    },
+    "./members-roles-manager": {
+      "types": "./dist/members-roles-manager.d.ts",
+      "import": "./dist/members-roles-manager.js"
+    },
+    "./shared-context-banner": {
+      "types": "./dist/shared-context-banner.d.ts",
+      "import": "./dist/shared-context-banner.js"
+    },
     "./controllers": {
       "types": "./dist/controllers.d.ts",
       "import": "./dist/controllers.js"

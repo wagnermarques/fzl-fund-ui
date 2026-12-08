@@ -18,3 +18,4 @@ export * from './webrtc.controller';
 export * from './invite.controller';
 export * from './calendar.controller';
 export * from './locale.controller';
+export * from './share.controller';

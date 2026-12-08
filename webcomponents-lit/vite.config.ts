@@ -52,6 +52,10 @@ export default defineConfig({
         'invite-manager': resolve(__dirname, 'src/components/invite/invite-manager.component.ts'),
         calendar: resolve(__dirname, 'src/components/calendar/index.ts'),
         'mini-calendar': resolve(__dirname, 'src/components/calendar/calendar-mini.component.ts'),
+        share: resolve(__dirname, 'src/components/share/index.ts'),
+        'share-dialog': resolve(__dirname, 'src/components/share/share-dialog.component.ts'),
+        'members-roles-manager': resolve(__dirname, 'src/components/share/members-roles-manager.component.ts'),
+        'shared-context-banner': resolve(__dirname, 'src/components/share/shared-context-banner.component.ts'),
         'controllers': resolve(__dirname, 'src/controllers/index.ts')
       },
       formats: ['es']

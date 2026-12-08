@@ -50,3 +50,4 @@ export * from './components/rich-text-editor/rich-text-editor.component';
 export * from './components/webrtc';
 export * from './components/invite';
 export * from './components/calendar';
+export * from './components/share';

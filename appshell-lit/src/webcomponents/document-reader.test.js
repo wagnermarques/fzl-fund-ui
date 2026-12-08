@@ -1039,4 +1039,161 @@ describe('mobile pinch-to-zoom in fullscreen', () => {
   });
 });
 
+describe('<fzl-document-reader> selection stability regressions', () => {
+  function makePdfMocks(lines = ['Primeira linha', 'Segunda linha']) {
+    class MockTextLayer {
+      constructor({ container }) {
+        this.container = container;
+      }
+      async render() {
+        for (const line of lines) {
+          const span = document.createElement('span');
+          span.textContent = line;
+          this.container.append(span);
+        }
+      }
+    }
+    return {
+      TextLayer: MockTextLayer,
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: async () => ({
+            getViewport: ({ scale }) => ({ width: 600 * scale, height: 800 * scale }),
+            render: () => ({ promise: Promise.resolve() }),
+            getTextContent: async () => ({ items: [] }),
+          }),
+        }),
+      }),
+    };
+  }
+
+  it('never makes .endOfContent selectable or flips modifyStart on repeated identical selectionchange', async () => {
+    const el = await mount({ pdfSource: new Uint8Array([1, 2, 3]), pdfjs: makePdfMocks() });
+    await vi.waitFor(() => {
+      expect(el.shadowRoot.querySelectorAll('.textLayer span').length).toBe(2);
+    });
+
+    const textLayer = el.shadowRoot.querySelector('.textLayer');
+    const spans = textLayer.querySelectorAll('span');
+    const endDiv = textLayer.querySelector('.endOfContent');
+
+    textLayer.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+
+    const range = document.createRange();
+    range.setStart(spans[0].firstChild, 0);
+    range.setEnd(spans[0].firstChild, 8);
+    vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    document.dispatchEvent(new Event('selectionchange'));
+    expect(endDiv.style.userSelect).toBe('');
+    expect(endDiv.style.width).toBe('');
+    expect(endDiv.style.height).toBe('');
+    expect(spans[0].nextElementSibling).toBe(endDiv);
+    expect(endDiv.nextElementSibling).toBe(spans[1]);
+
+    const insertSpy = vi.spyOn(textLayer, 'insertBefore');
+    document.dispatchEvent(new Event('selectionchange'));
+    expect(insertSpy).not.toHaveBeenCalled();
+    expect(spans[0].nextElementSibling).toBe(endDiv);
+    expect(endDiv.nextElementSibling).toBe(spans[1]);
+
+    window.dispatchEvent(new Event('pointerup'));
+  });
+
+  it('detaches a range touching .endOfContent onto real span text before relocating endDiv on pointerup', async () => {
+    const el = await mount({ pdfSource: new Uint8Array([1, 2, 3]), pdfjs: makePdfMocks() });
+    await vi.waitFor(() => {
+      expect(el.shadowRoot.querySelectorAll('.textLayer span').length).toBe(2);
+    });
+
+    const textLayer = el.shadowRoot.querySelector('.textLayer');
+    const spans = textLayer.querySelectorAll('span');
+    const endDiv = textLayer.querySelector('.endOfContent');
+
+    textLayer.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    const initialRange = document.createRange();
+    initialRange.setStart(spans[0].firstChild, 0);
+    initialRange.setEnd(spans[0].firstChild, 8);
+    const rangeSpy = vi.spyOn(el, 'getSelectionRange').mockReturnValue(initialRange);
+    document.dispatchEvent(new Event('selectionchange'));
+    expect(spans[0].nextElementSibling).toBe(endDiv);
+
+    const endRange = document.createRange();
+    endRange.setStart(spans[0].firstChild, 0);
+    endRange.setEnd(endDiv, 0);
+    const sel = document.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(endRange);
+    rangeSpy.mockReturnValue(endRange);
+
+    const events = [];
+    const origAppend = textLayer.append.bind(textLayer);
+    vi.spyOn(textLayer, 'append').mockImplementation((...nodes) => {
+      if (nodes.includes(endDiv)) events.push('append');
+      return origAppend(...nodes);
+    });
+    const origDetach = el._detachSelectionFromEndDiv.bind(el);
+    vi.spyOn(el, '_detachSelectionFromEndDiv').mockImplementation((r, div) => {
+      events.push('detach');
+      return origDetach(r, div);
+    });
+
+    window.dispatchEvent(new Event('pointerup'));
+
+    expect(events[0]).toBe('detach');
+    expect(events[1]).toBe('append');
+    expect(textLayer.lastElementChild).toBe(endDiv);
+    expect(sel.rangeCount).toBe(1);
+    const finalRange = sel.getRangeAt(0);
+    expect(finalRange.endContainer).toBe(spans[0].firstChild);
+    expect(finalRange.endOffset).toBe('Primeira linha'.length);
+    expect(finalRange.toString()).toBe('Primeira linha');
+  });
+
+  it('blocks mid-drag selection reads and snapToWords mutations even when drag begins outside .scroller', async () => {
+    const el = await mount({ text: DOC, snapToWords: true });
+    const node = textNodeOf(el.shadowRoot.querySelectorAll('.blk')[1]);
+    const range = document.createRange();
+    const i = node.data.indexOf('projeto');
+    range.setStart(node, i + 2);
+    range.setEnd(node, i + 11); // "ojeto mud"
+
+    const selectSpy = vi.spyOn(el, 'selectOffsets');
+    vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+    const got = [];
+    el.addEventListener('fzl-reader-selection', (e) => got.push(e.detail.text));
+
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 0, buttons: 1, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('mousemove', { buttons: 1, clientX: 25, clientY: 25 }));
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((r) => setTimeout(r, 200));
+
+    expect(selectSpy).not.toHaveBeenCalled();
+    expect(got).toEqual([]);
+    expect(el.selection).toBeNull();
+
+    window.dispatchEvent(new MouseEvent('pointerup', { button: 0, clientX: 25, clientY: 25 }));
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(got).toEqual(['projeto mudou']);
+    const start = DOC.indexOf('projeto mudou');
+    expect(selectSpy).toHaveBeenCalledWith(start, start + 13);
+  });
+
+  it('applies user-select: none on toolbar and PDF .textLayer container while keeping spans selectable', async () => {
+    const el = await mount({ pdfSource: new Uint8Array([1, 2, 3]), pdfjs: makePdfMocks() });
+    const styles = el.constructor.elementStyles.map((s) => s.cssText ?? String(s)).join('\n');
+
+    expect(styles).toMatch(/\.bar\s*\{[^}]*user-select:\s*none;/);
+    const textLayerBlock = styles.match(/\.textLayer\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(textLayerBlock).toMatch(/user-select:\s*none;/);
+    expect(textLayerBlock).not.toMatch(/user-select:\s*text;/);
+    expect(styles).toMatch(/\.textLayer\s+span\s*\{[^}]*user-select:\s*text;/);
+    expect(styles).toMatch(/\.textLayer\s+br\s*\{[^}]*user-select:\s*none;/);
+    expect(styles).toMatch(/\.textLayer\s+\.endOfContent\s*\{[^}]*user-select:\s*none;/);
+  });
+});
+
+
 

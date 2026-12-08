@@ -237,6 +237,8 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         padding: 4px 6px 4px 12px;
         border-bottom: 1px solid var(--_fzl-color-border, #e2e8f0);
         background: var(--_fzl-color-surface, #ffffff);
+        user-select: none;
+        -webkit-user-select: none;
       }
       :host([compact]) .bar {
         min-height: 36px;
@@ -575,8 +577,8 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         forced-color-adjust: none;
         transform-origin: 0 0;
         caret-color: CanvasText;
-        user-select: text;
-        -webkit-user-select: text;
+        user-select: none;
+        -webkit-user-select: none;
         z-index: 2;
       }
       .textLayer :is(span, br) {
@@ -585,6 +587,14 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         white-space: pre;
         cursor: text;
         transform-origin: 0% 0%;
+      }
+      .textLayer span {
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .textLayer br {
+        user-select: none;
+        -webkit-user-select: none;
       }
       .textLayer > :not(.markedContent):not(.endOfContent),
       .textLayer .markedContent span:not(.markedContent) {
@@ -753,6 +763,12 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   private _usingPopover = false;
   private _annotations: (FzlReaderAnnotation & { pending?: boolean })[] = [];
   private _pointerSelecting = false;
+  private _primaryPointerDown = false;
+  private _syncingPdfTextLayer = false;
+  private _applyingSelection = false;
+  private _lastPointerUpAt = 0;
+  private _lastPointerUpType = '';
+  private _pdfBlankDown: { textLayer: HTMLElement; x: number; y: number; hadSelection: boolean } | null = null;
   private _suppressSnap = false;
   private _resizeObserver: ResizeObserver | null = null;
   private _lastPointerInPopover = false;
@@ -796,11 +812,14 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     document.addEventListener('webkitfullscreenchange', this._onFullscreenChange);
     window.addEventListener('keydown', this._onKeydown);
     document.addEventListener('selectionchange', this._onSelectionChange);
+    window.addEventListener('pointerdown', this._onWindowPointerDown, true);
+    window.addEventListener('mousedown', this._onWindowPointerDown, true);
+    window.addEventListener('pointermove', this._onWindowPointerMove, true);
+    window.addEventListener('mousemove', this._onWindowPointerMove, true);
     window.addEventListener('pointerup', this._onPointerUp, true);
     window.addEventListener('mouseup', this._onPointerUp, true);
     window.addEventListener('touchend', this._onPointerUp, true);
-    window.addEventListener('pointerdown', this._onWindowPointerDown, true);
-    window.addEventListener('mousedown', this._onWindowPointerDown, true);
+    window.addEventListener('pointercancel', this._onPointerCancel, true);
     window.addEventListener('blur', this._onWindowBlur);
     this._bindTouchGestures();
     if (typeof ResizeObserver !== 'undefined') {
@@ -818,12 +837,18 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     document.removeEventListener('webkitfullscreenchange', this._onFullscreenChange);
     window.removeEventListener('keydown', this._onKeydown);
     document.removeEventListener('selectionchange', this._onSelectionChange);
+    window.removeEventListener('pointerdown', this._onWindowPointerDown, true);
+    window.removeEventListener('mousedown', this._onWindowPointerDown, true);
+    window.removeEventListener('pointermove', this._onWindowPointerMove, true);
+    window.removeEventListener('mousemove', this._onWindowPointerMove, true);
     window.removeEventListener('pointerup', this._onPointerUp, true);
     window.removeEventListener('mouseup', this._onPointerUp, true);
     window.removeEventListener('touchend', this._onPointerUp, true);
-    window.removeEventListener('pointerdown', this._onWindowPointerDown, true);
-    window.removeEventListener('mousedown', this._onWindowPointerDown, true);
+    window.removeEventListener('pointercancel', this._onPointerCancel, true);
     window.removeEventListener('blur', this._onWindowBlur);
+    this._primaryPointerDown = false;
+    this._pointerSelecting = false;
+    this._pdfBlankDown = null;
     this._unbindTouchGestures();
     this._cancelPinchPreview();
     this._resetPdfTextLayers();
@@ -1170,6 +1195,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     const range = this.offsetsToRange(start, end);
     const sel = document.getSelection();
     if (!range || !sel) return false;
+    this._applyingSelection = true;
     try {
       sel.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
       return true;
@@ -1181,6 +1207,8 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       } catch {
         return false;
       }
+    } finally {
+      this._applyingSelection = false;
     }
   }
 
@@ -1283,24 +1311,99 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
 
   private _onWindowPointerDown = (event: Event) => {
     this._lastPointerInPopover = this._isInPopover(event);
-  };
-
-  private _onScrollerPointerDown = (event: Event) => {
-    if (this._isInPopover(event) || this._pinch?.active) return;
-    this._pointerSelecting = true;
-    if (this.viewMode === 'pdf') {
-      const textLayer = event
-        .composedPath()
-        .find((n): n is HTMLElement => n instanceof HTMLElement && n.classList?.contains('textLayer'));
-      if (textLayer) {
-        textLayer.classList.add('selecting');
+    this._lastPointerUpAt = 0;
+    const isPrimary = event instanceof MouseEvent ? event.button === 0 || (event.buttons & 1) === 1 : true;
+    if (isPrimary) {
+      this._primaryPointerDown = true;
+      if (this._selectionTimer) {
+        clearTimeout(this._selectionTimer);
+        this._selectionTimer = null;
       }
     }
   };
 
-  private _onPointerUp = () => {
+  private _onWindowPointerMove = (event: Event) => {
+    if (!(event instanceof MouseEvent)) return;
+    const pointerType =
+      typeof PointerEvent !== 'undefined' && event instanceof PointerEvent ? event.pointerType : 'mouse';
+    if (pointerType === 'mouse' || pointerType === '') {
+      const pressed = (event.buttons & 1) === 1;
+      this._primaryPointerDown = pressed;
+      if (!pressed && this._pointerSelecting) {
+        this._pointerSelecting = false;
+        this._pdfBlankDown = null;
+        this._resetPdfTextLayers();
+      }
+    }
+    if (
+      this._pdfBlankDown &&
+      Math.hypot(event.clientX - this._pdfBlankDown.x, event.clientY - this._pdfBlankDown.y) > 4
+    ) {
+      this._pdfBlankDown = null;
+    }
+  };
+
+  private _onScrollerPointerDown = (event: Event) => {
+    if (this._isInPopover(event) || this._pinch?.active) return;
+    if (event instanceof MouseEvent && event.button !== 0) return;
+    this._pointerSelecting = true;
+    this._primaryPointerDown = true;
+    this._lastPointerUpAt = 0;
+    this._pdfBlankDown = null;
+    if (this._selectionTimer) {
+      clearTimeout(this._selectionTimer);
+      this._selectionTimer = null;
+    }
+    if (this.viewMode === 'pdf') {
+      const path = event.composedPath();
+      const textLayer = path.find(
+        (n): n is HTMLElement => n instanceof HTMLElement && n.classList?.contains('textLayer'),
+      );
+      if (textLayer) {
+        textLayer.classList.add('selecting');
+        const inSpan = path.some((n) => n instanceof HTMLElement && n.tagName === 'SPAN' && textLayer.contains(n));
+        if (!inSpan && event instanceof MouseEvent) {
+          const existing = this.getSelectionRange();
+          this._pdfBlankDown = {
+            textLayer,
+            x: event.clientX,
+            y: event.clientY,
+            hadSelection: !!(existing && !existing.collapsed),
+          };
+        }
+      }
+    }
+  };
+
+  private _onPointerCancel = () => {
+    this._primaryPointerDown = false;
+    this._pointerSelecting = false;
+    this._pdfBlankDown = null;
     this._resetPdfTextLayers();
-    if (this._pinch?.active || Date.now() < this._pinchCooldownUntil) {
+  };
+
+  private _onPointerUp = (event: Event) => {
+    const now = Date.now();
+    const wasActive = this._pointerSelecting || this._primaryPointerDown;
+    this._primaryPointerDown = false;
+    if (!wasActive && event.type !== this._lastPointerUpType && now - this._lastPointerUpAt < 32) {
+      return;
+    }
+    this._lastPointerUpAt = now;
+    this._lastPointerUpType = event.type;
+
+    const blankDown = this._pdfBlankDown;
+    this._pdfBlankDown = null;
+    if (blankDown && blankDown.hadSelection) {
+      const movedFar =
+        event instanceof MouseEvent && Math.hypot(event.clientX - blankDown.x, event.clientY - blankDown.y) > 4;
+      if (!movedFar) {
+        this._clearDomSelection();
+      }
+    }
+
+    this._resetPdfTextLayers();
+    if (this._pinch?.active || now < this._pinchCooldownUntil) {
       this._pointerSelecting = false;
       return;
     }
@@ -1309,24 +1412,149 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   };
 
   private _onWindowBlur = () => {
+    this._primaryPointerDown = false;
     this._pointerSelecting = false;
+    this._pdfBlankDown = null;
     this._resetPdfTextLayers();
   };
 
   private _onSelectionChange = () => {
-    if (!this._pinch?.active && Date.now() >= this._pinchCooldownUntil) {
+    if (this._applyingSelection || this._syncingPdfTextLayer) return;
+    const justReleasedPointer =
+      !this._pointerSelecting && !this._primaryPointerDown && Date.now() - this._lastPointerUpAt < 50;
+    if (!justReleasedPointer && !this._pinch?.active && Date.now() >= this._pinchCooldownUntil) {
       this._syncPdfTextLayerSelection();
     }
-    if (this._pointerSelecting || this._pinch?.active || Date.now() < this._pinchCooldownUntil) return; // read once, when the pointer is released
-    if (typeof window !== 'undefined') {
-      const mouseEvt = window.event as MouseEvent | undefined;
-      if (mouseEvt && (mouseEvt.buttons & 1) === 1) return;
+    if (
+      this._pointerSelecting ||
+      this._primaryPointerDown ||
+      this._pinch?.active ||
+      Date.now() < this._pinchCooldownUntil
+    ) {
+      return; // read once, when the pointer is released
     }
     this._scheduleSelectionRead(150);
   };
 
+  private _applySelectionRange(startNode: Node, startOffset: number, endNode: Node, endOffset: number) {
+    const root = this.shadowRoot as (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+    const sel = root?.getSelection?.() ?? (typeof document !== 'undefined' ? document.getSelection() : null);
+    if (!sel) return;
+    this._applyingSelection = true;
+    try {
+      try {
+        sel.setBaseAndExtent(startNode, startOffset, endNode, endOffset);
+      } catch {
+        const clamped = document.createRange();
+        clamped.setStart(startNode, startOffset);
+        clamped.setEnd(endNode, endOffset);
+        sel.removeAllRanges();
+        sel.addRange(clamped);
+      }
+    } finally {
+      this._applyingSelection = false;
+    }
+  }
+
+  private _clearDomSelection() {
+    const root = this.shadowRoot as (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+    const sels = [root?.getSelection?.(), typeof document !== 'undefined' ? document.getSelection() : null];
+    this._applyingSelection = true;
+    try {
+      for (const sel of sels) {
+        if (sel && (sel.rangeCount > 0 || !sel.isCollapsed)) sel.removeAllRanges();
+      }
+    } finally {
+      this._applyingSelection = false;
+    }
+  }
+
+  /**
+   * Detaches any selection boundary resting on `.endOfContent` onto the nearest
+   * real text node inside `.textLayer` before moving `.endOfContent` back to the end.
+   */
+  private _detachSelectionFromEndDiv(range: Range, endDiv: HTMLElement) {
+    const textLayer = endDiv.parentElement?.classList.contains('textLayer')
+      ? endDiv.parentElement
+      : endDiv.closest('.textLayer');
+    if (!(textLayer instanceof HTMLElement)) return;
+
+    const container = endDiv.parentElement;
+    const childNodes = container?.childNodes;
+    const startInEnd = endDiv.contains(range.startContainer);
+    const endInEnd = endDiv.contains(range.endContainer);
+    const startAtEndContainer =
+      !!container &&
+      !!childNodes &&
+      range.startContainer === container &&
+      (childNodes[range.startOffset] === endDiv || childNodes[range.startOffset - 1] === endDiv);
+    const endAtEndContainer =
+      !!container &&
+      !!childNodes &&
+      range.endContainer === container &&
+      (childNodes[range.endOffset] === endDiv || childNodes[range.endOffset - 1] === endDiv);
+
+    if (!startInEnd && !endInEnd && !startAtEndContainer && !endAtEndContainer) return;
+
+    let lastBefore: Text | null = null;
+    let firstAfter: Text | null = null;
+    const walker = document.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      if (node instanceof Text && !endDiv.contains(node) && node.length > 0) {
+        const pos = node.compareDocumentPosition(endDiv);
+        if ((pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+          lastBefore = node;
+        } else if (!firstAfter && (pos & Node.DOCUMENT_POSITION_PRECEDING) !== 0) {
+          firstAfter = node;
+        }
+      }
+      node = walker.nextNode();
+    }
+
+    let startNode: Node = range.startContainer;
+    let startOffset = range.startOffset;
+    let endNode: Node = range.endContainer;
+    let endOffset = range.endOffset;
+
+    if (startInEnd || startAtEndContainer) {
+      if (!firstAfter) {
+        this._clearDomSelection();
+        return;
+      }
+      startNode = firstAfter;
+      startOffset = 0;
+    }
+
+    if (endInEnd || endAtEndContainer) {
+      if (!lastBefore) {
+        this._clearDomSelection();
+        return;
+      }
+      endNode = lastBefore;
+      endOffset = lastBefore.length;
+    }
+
+    try {
+      const clamped = document.createRange();
+      clamped.setStart(startNode, startOffset);
+      clamped.setEnd(endNode, endOffset);
+      if (clamped.collapsed) {
+        this._clearDomSelection();
+        return;
+      }
+      this._applySelectionRange(clamped.startContainer, clamped.startOffset, clamped.endContainer, clamped.endOffset);
+    } catch {
+      this._clearDomSelection();
+    }
+  }
+
   private _resetPdfTextLayerEntry(textLayer: HTMLElement, endDiv: HTMLElement) {
     if (endDiv.parentElement !== textLayer || textLayer.lastElementChild !== endDiv) {
+      const range = this.getSelectionRange();
+      if (range && !range.collapsed) {
+        this._detachSelectionFromEndDiv(range, endDiv);
+      }
       textLayer.append(endDiv);
     }
     endDiv.style.width = '';
@@ -1347,84 +1575,100 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   }
 
   private _syncPdfTextLayerSelection() {
+    if (this._syncingPdfTextLayer || this._applyingSelection) return;
     if (this.viewMode !== 'pdf' || !this._pdfTextLayers.size) return;
-    const range = this.getSelectionRange();
-    if (!range || range.collapsed) {
-      this._resetPdfTextLayers();
-      return;
-    }
-
-    for (const [textLayer, endDiv] of this._pdfTextLayers) {
-      if (!textLayer.isConnected) {
-        this._pdfTextLayers.delete(textLayer);
-        continue;
+    this._syncingPdfTextLayer = true;
+    try {
+      const range = this.getSelectionRange();
+      if (!range || range.collapsed) {
+        this._resetPdfTextLayers();
+        return;
       }
-      let active = false;
-      try {
-        active = range.intersectsNode(textLayer);
-      } catch {
-        active = false;
-      }
-      if (active) {
-        textLayer.classList.add('selecting');
-      } else {
-        this._resetPdfTextLayerEntry(textLayer, endDiv);
-      }
-    }
 
-    this._isFirefox ??= typeof navigator !== 'undefined' && /Firefox/i.test(navigator.userAgent);
-    if (this._isFirefox) return;
-
-    let modifyStart = false;
-    if (this._prevPdfRange) {
-      try {
-        modifyStart =
-          range.compareBoundaryPoints(Range.END_TO_END, this._prevPdfRange) === 0 ||
-          range.compareBoundaryPoints(Range.START_TO_END, this._prevPdfRange) === 0;
-      } catch {
-        modifyStart = false;
-      }
-    }
-
-    let anchor: Node | null = modifyStart ? range.startContainer : range.endContainer;
-    if (anchor?.nodeType === Node.TEXT_NODE) {
-      anchor = anchor.parentNode;
-    }
-    const parentTextLayer = (anchor instanceof Element ? anchor.closest('.textLayer') : null) as HTMLElement | null;
-    const endDiv = parentTextLayer ? this._pdfTextLayers.get(parentTextLayer) : null;
-    if (!parentTextLayer || !endDiv || !anchor || anchor === endDiv) {
-      this._prevPdfRange = range.cloneRange();
-      return;
-    }
-
-    if (!modifyStart && range.endOffset === 0) {
-      let cur: Node | null = anchor;
-      while (cur && cur !== parentTextLayer) {
-        if (cur.previousSibling) {
-          cur = cur.previousSibling;
-          if (cur !== endDiv && cur.childNodes.length) {
-            anchor = cur;
-            break;
-          }
+      for (const [textLayer, endDiv] of this._pdfTextLayers) {
+        if (!textLayer.isConnected) {
+          this._pdfTextLayers.delete(textLayer);
+          continue;
+        }
+        let active = false;
+        try {
+          active = range.intersectsNode(textLayer);
+        } catch {
+          active = false;
+        }
+        if (active) {
+          textLayer.classList.add('selecting');
         } else {
-          cur = cur.parentNode;
+          this._resetPdfTextLayerEntry(textLayer, endDiv);
         }
       }
-    }
 
-    if (
-      anchor &&
-      anchor !== endDiv &&
-      anchor !== parentTextLayer &&
-      anchor.parentElement &&
-      parentTextLayer.contains(anchor.parentElement)
-    ) {
-      endDiv.style.width = parentTextLayer.style.width;
-      endDiv.style.height = parentTextLayer.style.height;
-      endDiv.style.userSelect = 'text';
-      anchor.parentElement.insertBefore(endDiv, modifyStart ? anchor : anchor.nextSibling);
+      this._isFirefox ??= typeof navigator !== 'undefined' && /Firefox/i.test(navigator.userAgent);
+      if (this._isFirefox) return;
+
+      let modifyStart = false;
+      if (
+        this._prevPdfRange &&
+        this._prevPdfRange.startContainer.isConnected &&
+        this._prevPdfRange.endContainer.isConnected
+      ) {
+        try {
+          const startSame = range.compareBoundaryPoints(Range.START_TO_START, this._prevPdfRange) === 0;
+          const endSame = range.compareBoundaryPoints(Range.END_TO_END, this._prevPdfRange) === 0;
+          if (startSame && endSame) {
+            return;
+          }
+          modifyStart = endSame || range.compareBoundaryPoints(Range.START_TO_END, this._prevPdfRange) === 0;
+        } catch {
+          modifyStart = false;
+        }
+      }
+
+      let anchor: Node | null = modifyStart ? range.startContainer : range.endContainer;
+      if (anchor?.nodeType === Node.TEXT_NODE) {
+        anchor = anchor.parentNode;
+      }
+      const parentTextLayer = (anchor instanceof Element ? anchor.closest('.textLayer') : null) as HTMLElement | null;
+      const endDiv = parentTextLayer ? this._pdfTextLayers.get(parentTextLayer) : null;
+      if (!parentTextLayer || !endDiv || !anchor || anchor === endDiv || endDiv.contains(anchor)) {
+        this._prevPdfRange = range.cloneRange();
+        return;
+      }
+
+      if (!modifyStart && range.endOffset === 0) {
+        let cur: Node | null = anchor;
+        while (cur && cur !== parentTextLayer) {
+          if (cur.previousSibling) {
+            cur = cur.previousSibling;
+            if (cur !== endDiv && cur.childNodes.length) {
+              anchor = cur;
+              break;
+            }
+          } else {
+            cur = cur.parentNode;
+          }
+        }
+      }
+
+      if (
+        anchor &&
+        anchor !== endDiv &&
+        anchor !== parentTextLayer &&
+        !endDiv.contains(anchor) &&
+        anchor.parentElement &&
+        parentTextLayer.contains(anchor.parentElement)
+      ) {
+        const alreadyPlaced = modifyStart
+          ? endDiv.parentElement === anchor.parentElement && endDiv.nextSibling === anchor
+          : endDiv.parentElement === anchor.parentElement && anchor.nextSibling === endDiv;
+        if (!alreadyPlaced) {
+          anchor.parentElement.insertBefore(endDiv, modifyStart ? anchor : anchor.nextSibling);
+        }
+      }
+      this._prevPdfRange = range.cloneRange();
+    } finally {
+      this._syncingPdfTextLayer = false;
     }
-    this._prevPdfRange = range.cloneRange();
   }
 
   // ---------------------------------------------------------------- touch pinch zoom
@@ -1618,7 +1862,17 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   }
 
   private _readSelection() {
-    if (this.noSelection || !this.isConnected) return;
+    if (
+      this.noSelection ||
+      !this.isConnected ||
+      this._applyingSelection ||
+      this._pointerSelecting ||
+      this._primaryPointerDown ||
+      this._pinch?.active ||
+      Date.now() < this._pinchCooldownUntil
+    ) {
+      return;
+    }
     const range = this.getSelectionRange();
 
     if (this.viewMode === 'pdf' && range && !range.collapsed) {

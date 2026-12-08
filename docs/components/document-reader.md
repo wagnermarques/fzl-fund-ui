@@ -144,7 +144,7 @@ reader.annotations = trechos
 ## 9. Páginas, palavras inteiras e painel lateral
 
 - **Páginas:** blocos podem ter `page` (1-based, ex.: PDF). O leitor mostra um marcador discreto "p. N" quando a página muda. O marcador é desenhado só com CSS (`::before`), então não entra no texto nem nos offsets. A seleção traz `page`/`endPage` e `reader.pageAt(offset)` responde a página de qualquer offset.
-- **`snap-to-words`:** ao soltar, uma seleção como "uldade de acessar a internet na esc" vira "dificuldade de acessar a internet na escola". Letras, números, acentos e `-`/`'` entre letras contam como palavra. O evento já sai ajustado e a seleção visível é atualizada. Também exportado: `snapRangeToWords(texto, start, end)`.
+- **`snap-to-words`:** desligado por padrão (`false`). Durante o arraste, o leitor nunca expande nem altera a seleção por conta própria — a leitura da seleção (`fzl-reader-selection`) ocorre apenas após soltar o ponteiro. Quando `snap-to-words` está ativo, **ao soltar**, uma seleção parcial em blocos de texto como `"uldade de acessar a internet na esc"` vira `"dificuldade de acessar a internet na escola"` (letras, números, acentos e `-`/`'` entre letras contam como palavra), atualizando o evento e a seleção visível; mantenha `snap-to-words` desabilitado se quiser seleção estritamente por caractere também após soltar. Também exportado: `snapRangeToWords(texto, start, end)`.
 - **Painel lateral (`aside`):** conteúdo do slot `aside` aparece à direita da área de texto (embaixo quando o leitor tem menos de 640px). Fica visível também em tela cheia. O botão de painel na barra só aparece quando o slot tem conteúdo. Tamanho: `--fzl-reader-aside-width` (320px) e `--fzl-reader-aside-height` (40%).
 
 ## 10. PDF

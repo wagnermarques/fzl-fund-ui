@@ -6,6 +6,7 @@ import {
   findCategory,
   hasCategory,
 } from '../../demo/components/catalog.js';
+import { findDeclaration } from '../../demo/components/manifest.js';
 import { ComponentsView } from '../../demo/components/components-view.js';
 
 describe('Taxonomia e catálogo de Web Components', () => {
@@ -47,6 +48,42 @@ describe('Taxonomia e catálogo de Web Components', () => {
     expect(byId.get('consent-banner')?.category).toBe('system');
     expect(hasCategory(byId.get('document-picker'), 'reader')).toBe(true);
     expect(hasCategory(byId.get('document-picker'), 'mobile')).toBe(true);
+  });
+
+  it('inclui todos os subcomponentes individuais, user-notifications e CEM válido para cada implementação', () => {
+    const byId = new Map(catalog.map((c) => [c.id, c]));
+    const expectedIds = [
+      'card',
+      'text-input',
+      'number-input',
+      'select',
+      'checkbox',
+      'geo-map',
+      'geo-layer-manager',
+      'geo-basemap-selector',
+      'geo-legend',
+      'geo-feature-details',
+      'geo-zoom-inspector',
+      'user-notifications',
+    ];
+    for (const id of expectedIds) {
+      expect(byId.has(id)).toBe(true);
+      expect(typeof byId.get(id).doc).toBe('string');
+      expect(byId.get(id).doc.length).toBeGreaterThan(20);
+    }
+
+    const availImpls = byId.get('availability-grid')?.implementations.map((i) => i.tag) ?? [];
+    expect(availImpls).toContain('fzl-lit-availability-grid');
+    expect(availImpls).toContain('fzl-es6-availability-grid');
+
+    const seenIds = new Set();
+    for (const item of catalog) {
+      expect(seenIds.has(item.id)).toBe(false);
+      seenIds.add(item.id);
+      for (const impl of item.implementations) {
+        expect(findDeclaration(impl.manifest, impl.tag)).toBeDefined();
+      }
+    }
   });
 });
 

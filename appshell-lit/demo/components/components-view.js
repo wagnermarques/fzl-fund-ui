@@ -943,8 +943,31 @@ export class ComponentDocsView extends LitElement {
         max-width: 320px;
       }
       .stage > fzl-lit-availability-grid,
+      .stage > fzl-es6-availability-grid,
       .stage > fzl-google-doc-editor {
         width: 100%;
+      }
+      .stage > fzl-lit-card,
+      .stage > fzl-es6-card,
+      .stage > fzl-ng-card,
+      .stage > fzl-form,
+      .stage > fzl-text-input,
+      .stage > fzl-number-input,
+      .stage > fzl-select {
+        width: 100%;
+        max-width: 480px;
+      }
+      .stage > fzl-geo-map {
+        width: 100%;
+        height: 420px;
+      }
+      .stage > fzl-geo-layer-manager,
+      .stage > fzl-geo-basemap-selector,
+      .stage > fzl-geo-legend,
+      .stage > fzl-geo-feature-details,
+      .stage > fzl-geo-zoom-inspector {
+        width: 100%;
+        max-width: 420px;
       }
       .status {
         min-height: 1.5em;

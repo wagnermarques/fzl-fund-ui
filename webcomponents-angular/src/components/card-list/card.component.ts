@@ -15,6 +15,31 @@ import { FzlWidgetController } from '@fzl/core';
 
 export type FzlBadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info';
 
+/**
+ * Angular Elements Standalone Card Custom Element (`fzl-ng-card`)
+ * Structured card supporting title, subtitle, badge, actions,
+ * collapsible accordion variation and scrollable body for long content.
+ *
+ * @customElement fzl-ng-card
+ * @tag fzl-ng-card
+ *
+ * @attr {string} [title=''] - Card title
+ * @attr {string} [subtitle=''] - Card subtitle
+ * @attr {string} [badge=''] - Optional status/category badge
+ * @attr {string} [badge-variant='default'] - Badge style: 'default' | 'success' | 'warning' | 'danger' | 'info'
+ * @attr {string} [action-label=''] - Label for the footer action button
+ * @attr {boolean} [collapsible=false] - Enables collapsible accordion header
+ * @attr {boolean} [expanded=false] - Controls expanded state when collapsible
+ * @attr {string} [body-max-height='180px'] - Max height for scrollable card body
+ *
+ * @fires {CustomEvent<{ expanded: boolean }>} fzl-card-toggle - Dispatched when card expansion state toggles
+ * @fires {CustomEvent<{ action: string; originalEvent: MouseEvent }>} fzl-card-action - Dispatched when action button is clicked
+ *
+ * @csspart card - The card container
+ * @csspart card-header - The card header
+ * @csspart card-body - The scrollable body
+ * @csspart card-footer - The card footer
+ */
 @Component({
   selector: 'fzl-ng-card',
   standalone: true,

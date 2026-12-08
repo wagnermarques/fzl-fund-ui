@@ -68,16 +68,27 @@ flowchart LR
 #### Forms & Controls
 - [`<fzl-button>` — Push Button Control (Lit, ES6, Angular)](./components/button.md)
 - [`<fzl-form>` — Form Orchestrator & Controls (`text-input`, `number-input`, `select`, `checkbox`)](./components/form.md)
+- [`<fzl-text-input>` — Text Input & Validation Control](./components/text-input.md)
+- [`<fzl-number-input>` — Numeric / Currency Input with Typematic Steppers](./components/number-input.md)
+- [`<fzl-select>` — Dropdown Select Input Control](./components/select.md)
+- [`<fzl-checkbox>` — Accessible Checkbox Control](./components/checkbox.md)
 - [`<fzl-slider>` — Range Slider Control (Standalone & Form-Associated)](./components/slider.md)
 - [`<fzl-rich-text-editor>` — Rich Text & Table WYSIWYG Editor](./components/rich-text-editor.md)
 
 #### Data, Scheduling & Maps
 - [`<fzl-data-grid>` — Enterprise Store-Bound Data Grid (Lit, ES6, Angular)](./components/data-grid.md)
 - [`<fzl-card-list>` — Reorderable Card List & Accordion Cards (Lit, ES6, Angular)](./components/card-list.md)
+- [`<fzl-*-card>` — Standalone Card & Accordion Container (Lit, ES6, Angular)](./components/card.md)
 - [`<fzl-calendar>` — Google Calendar–Style Tasks & Events Workspace](./components/calendar.md)
 - [`<fzl-mini-calendar>` — Compact Monthly Date Picker with Indicators](./components/mini-calendar.md)
-- [`<fzl-lit-availability-grid>` — Weekly Availability Matrix & Heatmap](./components/availability-grid.md)
+- [`<fzl-*-availability-grid>` — Weekly Availability Matrix & Heatmap (Lit, ES6)](./components/availability-grid.md)
 - [`<fzl-geo-explorer>` — IBGE Territorial Mesh & GIS Map Explorer](./components/geo-explorer.md)
+- [`<fzl-geo-map>` — Standalone Leaflet WebGIS Map Viewport](./components/geo-map.md)
+- [`<fzl-geo-layer-manager>` — IBGE GeoJSON Layer Manager & Auto-LOD](./components/geo-layer-manager.md)
+- [`<fzl-geo-basemap-selector>` — Tile Basemap Provider Selector & URL Inspector](./components/geo-basemap-selector.md)
+- [`<fzl-geo-legend>` — Thematic Region Color Legend](./components/geo-legend.md)
+- [`<fzl-geo-feature-details>` — GeoJSON Feature Metadata Inspector](./components/geo-feature-details.md)
+- [`<fzl-geo-zoom-inspector>` — Slippy Map Zoom Presets & Quadtree Metrics](./components/geo-zoom-inspector.md)
 
 #### Reading & Documents
 - [`<fzl-document-reader>` — Multi-Format Reader (`.pdf`, `.docx`, Markdown, Text)](./components/document-reader.md)
@@ -109,6 +120,7 @@ flowchart LR
 - [`<connection-status>` — Live Network Online/Offline Status Banner](./components/connection-status.md)
 - [`<consent-banner>` — GDPR / LGPD Privacy Consent Banner](./components/consent-banner.md)
 - [`<user-status>` — Authenticated User Session Menu](./components/user-status.md)
+- [`<user-notifications>` — In-App Notification Bell & Popover Menu](./components/user-notifications.md)
 - [`<web-push>` — Web Push Opt-In Subscription Control](./components/web-push.md)
 - [`<fzl-social-login>` — Google / Microsoft OAuth Sign-In Widget](./components/social-login.md)
 - [`<fzl-invite-composer>` — Multi-Purpose User Invitation Composer](./components/invite-composer.md)

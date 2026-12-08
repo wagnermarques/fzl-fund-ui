@@ -47,9 +47,45 @@
       "types": "./dist/geo-map.d.ts",
       "import": "./dist/geo-map.js"
     },
+    "./geo-layer-manager": {
+      "types": "./dist/geo-layer-manager.d.ts",
+      "import": "./dist/geo-layer-manager.js"
+    },
+    "./geo-basemap-selector": {
+      "types": "./dist/geo-basemap-selector.d.ts",
+      "import": "./dist/geo-basemap-selector.js"
+    },
+    "./geo-legend": {
+      "types": "./dist/geo-legend.d.ts",
+      "import": "./dist/geo-legend.js"
+    },
+    "./geo-feature-details": {
+      "types": "./dist/geo-feature-details.d.ts",
+      "import": "./dist/geo-feature-details.js"
+    },
+    "./geo-zoom-inspector": {
+      "types": "./dist/geo-zoom-inspector.d.ts",
+      "import": "./dist/geo-zoom-inspector.js"
+    },
     "./geo-explorer": {
       "types": "./dist/geo-explorer.d.ts",
       "import": "./dist/geo-explorer.js"
+    },
+    "./text-input": {
+      "types": "./dist/text-input.d.ts",
+      "import": "./dist/text-input.js"
+    },
+    "./number-input": {
+      "types": "./dist/number-input.d.ts",
+      "import": "./dist/number-input.js"
+    },
+    "./select": {
+      "types": "./dist/select.d.ts",
+      "import": "./dist/select.js"
+    },
+    "./checkbox": {
+      "types": "./dist/checkbox.d.ts",
+      "import": "./dist/checkbox.js"
     },
     "./form": {
       "types": "./dist/form.d.ts",

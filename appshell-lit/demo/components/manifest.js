@@ -237,6 +237,37 @@ export const appshellManifest = {
     },
     {
       kind: 'javascript-module',
+      path: 'src/webcomponents/user-notifications.js',
+      declarations: [
+        {
+          kind: 'class',
+          description:
+            'Sino de notificações do usuário logado: exibe o contador de não lidas em badge e abre um menu popover conectado ao notificationService.',
+          name: 'UserNotifications',
+          tagName: 'user-notifications',
+          customElement: true,
+          attributes: [],
+          events: [
+            {
+              name: 'notification:new',
+              type: { text: 'CustomEvent<{ notification: object }>' },
+              description: 'Disparado pelo notificationService quando uma nova notificação chega.',
+            },
+          ],
+          slots: [],
+          cssParts: [],
+        },
+      ],
+      exports: [
+        {
+          kind: 'custom-element-definition',
+          name: 'user-notifications',
+          declaration: { name: 'UserNotifications' },
+        },
+      ],
+    },
+    {
+      kind: 'javascript-module',
       path: 'src/webcomponents/web-push.js',
       declarations: [
         {

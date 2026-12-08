@@ -6,6 +6,7 @@ import { appshellManifest } from './manifest.js'
 import buttonDoc from '../../../docs/components/button.md?raw'
 import crumbDoc from '../../../docs/components/crumb.md?raw'
 import cardListDoc from '../../../docs/components/card-list.md?raw'
+import cardDoc from '../../../docs/components/card.md?raw'
 import readerChapterviewDoc from '../../../docs/components/reader-chapterview.md?raw'
 import connectionStatusDoc from '../../../docs/components/connection-status.md?raw'
 import appClockDoc from '../../../docs/components/app-clock.md?raw'
@@ -15,10 +16,21 @@ import appHeaderDoc from '../../../docs/components/app-header.md?raw'
 import appFooterDoc from '../../../docs/components/app-footer.md?raw'
 import consentBannerDoc from '../../../docs/components/consent-banner.md?raw'
 import userStatusDoc from '../../../docs/components/user-status.md?raw'
+import userNotificationsDoc from '../../../docs/components/user-notifications.md?raw'
 import webPushDoc from '../../../docs/components/web-push.md?raw'
 import avatarUploadDoc from '../../../docs/components/avatar-upload.md?raw'
 import geoExplorerDoc from '../../../docs/components/geo-explorer.md?raw'
+import geoMapDoc from '../../../docs/components/geo-map.md?raw'
+import geoLayerManagerDoc from '../../../docs/components/geo-layer-manager.md?raw'
+import geoBasemapSelectorDoc from '../../../docs/components/geo-basemap-selector.md?raw'
+import geoLegendDoc from '../../../docs/components/geo-legend.md?raw'
+import geoFeatureDetailsDoc from '../../../docs/components/geo-feature-details.md?raw'
+import geoZoomInspectorDoc from '../../../docs/components/geo-zoom-inspector.md?raw'
 import formDoc from '../../../docs/components/form.md?raw'
+import textInputDoc from '../../../docs/components/text-input.md?raw'
+import numberInputDoc from '../../../docs/components/number-input.md?raw'
+import selectDoc from '../../../docs/components/select.md?raw'
+import checkboxDoc from '../../../docs/components/checkbox.md?raw'
 import sliderDoc from '../../../docs/components/slider.md?raw'
 import dataGridDoc from '../../../docs/components/data-grid.md?raw'
 import readerMarkBarDoc from '../../../docs/components/reader-mark-bar.md?raw'
@@ -320,6 +332,52 @@ export const catalog = [
     ],
   },
   {
+    id: 'card',
+    category: 'data',
+    name: 'Card',
+    icon: 'view_agenda',
+    summary:
+      'Cartão estruturado individual com título, subtítulo, selo de status, modo acordeão retrátil, corpo com rolagem configurável e botão de ação.',
+    doc: cardDoc,
+    slotText: 'Conteúdo detalhado do cartão com título, selo de status, expansão em acordeão e ação no rodapé.',
+    initialValues: {
+      title: 'Parecer Técnico #42',
+      subtitle: 'Auditoria e Conformidade',
+      badge: 'EM_ANDAMENTO',
+      'badge-variant': 'info',
+      'action-label': 'Abrir',
+      collapsible: true,
+      expanded: true,
+      'body-max-height': '180px',
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-lit-card',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/card'),
+      },
+      {
+        id: 'es6',
+        label: 'Vanilla ES6',
+        tag: 'fzl-es6-card',
+        packageName: '@fzl/webcomponents-es6',
+        manifest: es6Manifest,
+        load: () => import('@fzl/webcomponents-es6'),
+      },
+      {
+        id: 'angular',
+        label: 'Angular',
+        tag: 'fzl-ng-card',
+        packageName: '@fzl/webcomponents-angular',
+        manifest: angularManifest,
+        load: () => import('@fzl/webcomponents-angular'),
+      },
+    ],
+  },
+  {
     id: 'reader-chapterview',
     category: 'reader',
     name: 'Reader ChapterView (Chip)',
@@ -614,6 +672,25 @@ export const catalog = [
     ],
   },
   {
+    id: 'user-notifications',
+    category: 'system',
+    name: 'User Notifications',
+    icon: 'notifications_active',
+    summary:
+      'Sino de notificações reativo conectado ao notificationService com badge de contagem não lida, popover top-layer e ação para marcar todas como lidas.',
+    doc: userNotificationsDoc,
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'user-notifications',
+        packageName: 'fzl-fund-appshell--lit',
+        manifest: appshellManifest,
+        load: () => import('../../src/webcomponents/user-notifications.js'),
+      },
+    ],
+  },
+  {
     id: 'web-push',
     category: 'mobile',
     name: 'Web Push',
@@ -667,6 +744,161 @@ export const catalog = [
     ],
   },
   {
+    id: 'geo-map',
+    category: 'geo',
+    name: 'Geo Map (Mapa Leaflet)',
+    icon: 'public',
+    summary:
+      'Viewport cartográfico Leaflet encapsulado em Shadow DOM com troca de basemaps, grade matemática Z/X/Y e camadas vetoriais do IBGE.',
+    doc: geoMapDoc,
+    initialValues: {
+      center: JSON.stringify([-14.235, -51.925]),
+      zoom: 4,
+      minZoom: 0,
+      maxZoom: 18,
+      basemap: 'carto-positron',
+      showGrid: true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-geo-map',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/geo-map'),
+      },
+    ],
+  },
+  {
+    id: 'geo-layer-manager',
+    category: 'geo',
+    name: 'Geo Layer Manager (Auto-LOD)',
+    icon: 'layers',
+    summary:
+      'Gerenciador de malhas territoriais do IBGE (País, Regiões, UFs, Municípios) com Auto-LOD por nível de zoom e métricas de camadas ativas.',
+    doc: geoLayerManagerDoc,
+    initialValues: {
+      autoLod: true,
+      currentZoom: 4,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-geo-layer-manager',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/geo-layer-manager'),
+      },
+    ],
+  },
+  {
+    id: 'geo-basemap-selector',
+    category: 'geo',
+    name: 'Geo Basemap Selector',
+    icon: 'satellite_alt',
+    summary:
+      'Seletor de provedores de tiles (Carto, OSM, Esri Satélite, OpenTopoMap) com inspeção em tempo real do template e URL Z/X/Y.',
+    doc: geoBasemapSelectorDoc,
+    initialValues: {
+      basemap: 'carto-positron',
+      centerZoom: 4,
+      centerX: 6,
+      centerY: 9,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-geo-basemap-selector',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/geo-basemap-selector'),
+      },
+    ],
+  },
+  {
+    id: 'geo-legend',
+    category: 'geo',
+    name: 'Geo Legend (Legenda Temática)',
+    icon: 'palette',
+    summary:
+      'Legenda cartográfica padronizada com as 5 macrorregiões brasileiras do IBGE por padrão ou lista customizada de classes.',
+    doc: geoLegendDoc,
+    initialValues: {
+      items: JSON.stringify([
+        { label: 'Norte (N)', color: '#16a34a', id: 'N' },
+        { label: 'Nordeste (NE)', color: '#ea580c', id: 'NE' },
+        { label: 'Centro-Oeste (CO)', color: '#ca8a04', id: 'CO' },
+        { label: 'Sudeste (SE)', color: '#2563eb', id: 'SE' },
+        { label: 'Sul (S)', color: '#7c3aed', id: 'S' },
+      ]),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-geo-legend',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/geo-legend'),
+      },
+    ],
+  },
+  {
+    id: 'geo-feature-details',
+    category: 'geo',
+    name: 'Geo Feature Details',
+    icon: 'info',
+    summary:
+      'Painel tabular de propriedades da feição territorial selecionada ou sob o cursor (nome, sigla, código IBGE, região e área aproximada).',
+    doc: geoFeatureDetailsDoc,
+    initialValues: {
+      properties: JSON.stringify({
+        nome: 'São Paulo',
+        sigla: 'SP',
+        codigo_ibge: '35',
+        regiao: 'Sudeste',
+        area_km2: 248219,
+      }),
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-geo-feature-details',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/geo-feature-details'),
+      },
+    ],
+  },
+  {
+    id: 'geo-zoom-inspector',
+    category: 'geo',
+    name: 'Geo Zoom Inspector',
+    icon: 'zoom_in',
+    summary:
+      'Inspetor matemático de zoom e pirâmide quadtree Slippy Map com presets semânticos e cálculo de tiles (2^Z × 2^Z, 4^Z) em tempo real.',
+    doc: geoZoomInspectorDoc,
+    initialValues: {
+      zoom: 4,
+      centerLat: -14.235,
+      centerLng: -51.925,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-geo-zoom-inspector',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/geo-zoom-inspector'),
+      },
+    ],
+  },
+  {
     id: 'form',
     category: 'forms',
     name: 'Formulário & Controles de Entrada',
@@ -683,6 +915,118 @@ export const catalog = [
         packageName: '@fzl/webcomponents-lit',
         manifest: litManifest,
         load: () => import('@fzl/webcomponents-lit/form'),
+      },
+    ],
+  },
+  {
+    id: 'text-input',
+    category: 'forms',
+    name: 'Text Input',
+    icon: 'text_fields',
+    summary:
+      'Campo de texto acessível inspirado no ValidationTextBox com rótulo integrado, botão de limpeza, validação (required, pattern, minlength, maxlength) e participação em <fzl-form>.',
+    doc: textInputDoc,
+    initialValues: {
+      name: 'email',
+      type: 'email',
+      label: 'E-mail institucional',
+      placeholder: 'nome@empresa.com',
+      'helper-text': 'Campo com validação em tempo real.',
+      required: true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-text-input',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/text-input'),
+      },
+    ],
+  },
+  {
+    id: 'number-input',
+    category: 'forms',
+    name: 'Number Input',
+    icon: 'pin',
+    summary:
+      'Campo numérico e monetário inspirado no NumberSpinner/NumberTextBox com prefixo, sufixo, limites min/max, passo configurável e botões +/- com disparo contínuo (typematic).',
+    doc: numberInputDoc,
+    initialValues: {
+      name: 'valor',
+      label: 'Valor da cota',
+      prefix: 'R$ ',
+      min: 0,
+      max: 10000,
+      step: 50,
+      value: 250,
+      'helper-text': 'Use os botões +/- ou as setas para ajustar.',
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-number-input',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/number-input'),
+      },
+    ],
+  },
+  {
+    id: 'select',
+    category: 'forms',
+    name: 'Select (Lista Suspensa)',
+    icon: 'arrow_drop_down_circle',
+    summary:
+      'Seletor acessível inspirado no dijit/form/Select com lista de opções em JSON ou <option> no slot, validação obrigatória e integração com <fzl-form>.',
+    doc: selectDoc,
+    initialValues: {
+      name: 'segmento',
+      label: 'Segmento do fundo',
+      placeholder: 'Selecione…',
+      value: 'logistica',
+      options: JSON.stringify([
+        { value: 'logistica', label: 'Logística' },
+        { value: 'renda', label: 'Renda Urbana' },
+        { value: 'papel', label: 'Papel / CRI' },
+      ]),
+      'helper-text': 'Classificação principal da carteira.',
+      required: true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-select',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/select'),
+      },
+    ],
+  },
+  {
+    id: 'checkbox',
+    category: 'forms',
+    name: 'Checkbox',
+    icon: 'check_box',
+    summary:
+      'Caixa de seleção acessível inspirada no dijit/form/CheckBox com rótulo clicável, delegatesFocus e participação automática em <fzl-form>.',
+    doc: checkboxDoc,
+    initialValues: {
+      name: 'aceite',
+      label: 'Concordo com os termos de uso',
+      checked: true,
+    },
+    implementations: [
+      {
+        id: 'lit',
+        label: 'Lit',
+        tag: 'fzl-checkbox',
+        packageName: '@fzl/webcomponents-lit',
+        manifest: litManifest,
+        load: () => import('@fzl/webcomponents-lit/checkbox'),
       },
     ],
   },
@@ -1430,6 +1774,14 @@ export const catalog = [
         packageName: '@fzl/webcomponents-lit',
         manifest: litManifest,
         load: () => import('@fzl/webcomponents-lit/availability-grid'),
+      },
+      {
+        id: 'es6',
+        label: 'Vanilla ES6',
+        tag: 'fzl-es6-availability-grid',
+        packageName: '@fzl/webcomponents-es6',
+        manifest: es6Manifest,
+        load: () => import('@fzl/webcomponents-es6'),
       },
     ],
   },

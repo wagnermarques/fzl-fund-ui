@@ -93,6 +93,14 @@ export const shellRoutes = [
     name: 'convite',
     match: (segments) => pattern('convite/:token')(segments) ?? pattern('invite/:token')(segments),
   },
+  {
+    name: 'conformidade',
+    match: (segments) => pattern('conformidade')(segments) ?? pattern('seguranca')(segments),
+  },
+  {
+    name: 'conformidade-pilar',
+    match: (segments) => pattern('conformidade/:pillar')(segments) ?? pattern('seguranca/:pillar')(segments),
+  },
 ]
 
 // Redirecionamentos de confirmação de e-mail/magic link/reset de senha de
@@ -241,4 +249,9 @@ export function navigateToInvites() {
 
 export function navigateToInvite(token) {
   navigate(`convite/${encodeURIComponent(String(token ?? '').trim())}`)
+}
+
+export function navigateToCompliance(pillar = '') {
+  const clean = String(pillar ?? '').trim()
+  navigate(clean ? `conformidade/${encodeURIComponent(clean)}` : 'conformidade')
 }

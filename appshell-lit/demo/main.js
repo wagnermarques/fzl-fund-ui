@@ -287,6 +287,33 @@ createAppShell({
         ],
       },
       {
+        id: 'compliance',
+        labelKey: 'demo.drawer.complianceSection',
+        items: [
+          { labelKey: 'demo.drawer.complianceOverview', icon: 'verified_user', href: '#/conformidade' },
+          {
+            labelKey: 'demo.drawer.complianceSecureDev',
+            icon: 'security',
+            href: '#/conformidade/desenvolvimento-seguro',
+          },
+          {
+            labelKey: 'demo.drawer.compliancePrivacy',
+            icon: 'privacy_tip',
+            href: '#/conformidade/privacidade-dados',
+          },
+          {
+            labelKey: 'demo.drawer.complianceGovernance',
+            icon: 'shield',
+            href: '#/conformidade/governanca-resiliencia',
+          },
+          {
+            labelKey: 'demo.drawer.complianceSectoral',
+            icon: 'policy',
+            href: '#/conformidade/setorial-acessibilidade',
+          },
+        ],
+      },
+      {
         id: 'developers',
         labelKey: 'demo.drawer.developersSection',
         items: [

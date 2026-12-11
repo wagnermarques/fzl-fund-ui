@@ -32,6 +32,7 @@ export {
   navigateToConfigWebRtc,
   navigateToInvites,
   navigateToInvite,
+  navigateToCompliance,
   pattern,
 } from './router.js'
 export { analyticsService, track } from './services/analytics-service.js'
@@ -52,7 +53,17 @@ export {
   validateWakeLock,
   validateWebRtc,
   validateInvites,
+  validateCompliance,
 } from './app-config.js'
+export {
+  COMPLIANCE_PILLARS,
+  COMPLIANCE_STANDARDS,
+  COMPLIANCE_PROFILES,
+  getStandardsByPillar,
+  getStandardById,
+  resolveApplicableStandards,
+} from './compliance/standards.js'
+export { complianceService, createComplianceService } from './services/compliance-service.js'
 export { i18nService, t } from './services/i18n-service.js'
 export { I18nController } from './services/i18n-controller.js'
 export { authService, localProvider } from './services/auth-service.js'

@@ -67,6 +67,16 @@ describe('validateConfig', () => {
         onDecline: null,
         onCreate: null,
       },
+      compliance: {
+        enabled: false,
+        profile: 'general',
+        applicableStandards: null,
+        checks: [],
+        attestations: {},
+        showInDrawer: true,
+        routePrefix: 'conformidade',
+        auditReport: null,
+      },
       on: {},
       debug: false,
     })
@@ -534,6 +544,27 @@ describe('validateConfig — invites (opt-in)', () => {
     expect(active.enabled).toBe(true)
     expect(active.purposes['webrtc-call'].resolveRedirect).toBe(resolveRedirect)
     expect(active.onAccept).toBe(onAccept)
+  })
+
+  it('valida "compliance" opt-in, perfil setorial e checks customizados', () => {
+    expect(validateConfig(base).compliance.enabled).toBe(false)
+    expect(() => validateConfig({ ...base, compliance: { profile: 'desconhecido' } })).toThrow(
+      /"compliance\.profile" deve ser um de/,
+    )
+
+    const checkFn = async () => ({ status: 'pass', evidence: 'ok' })
+    const active = validateConfig({
+      ...base,
+      compliance: {
+        enabled: true,
+        profile: 'finance',
+        checks: [{ id: 'custom-1', standardId: 'cmn-4893', title: 'Teste', run: checkFn }],
+      },
+    }).compliance
+
+    expect(active.enabled).toBe(true)
+    expect(active.profile).toBe('finance')
+    expect(active.checks[0].id).toBe('custom-1')
   })
 })
 

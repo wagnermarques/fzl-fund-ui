@@ -52,6 +52,12 @@ export default defineAppShellConfig({
     allowMultiUseLinks: true,
     showInDrawer: true,
   },
+  // Segurança, Privacidade & Conformidade Normativa (opt-in; ligado nesta demo com catálogo completo).
+  compliance: {
+    enabled: true,
+    profile: 'all',
+    showInDrawer: true,
+  },
   // Cada app aponta para a sua própria propriedade do GA4 — o id vem do
   // ambiente (VITE_APPSHELL_ANALYTICS_ID); sem ele, o analytics não liga.
   analytics: {

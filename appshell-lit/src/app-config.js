@@ -30,6 +30,8 @@
  * vite.config.js o carrega no Node).
  */
 
+import { COMPLIANCE_PROFILE_IDS, COMPLIANCE_STANDARD_IDS } from './compliance/standards.js'
+
 export const CONFIG_FILE = 'appshell.config.js'
 export const ENV_PREFIX = 'VITE_APPSHELL_'
 export const GA4_ID_PATTERN = /^G-[A-Z0-9]+$/i
@@ -52,6 +54,7 @@ const KNOWN_KEYS = [
   'wakeLock',
   'webrtc',
   'invites',
+  'compliance',
   'base',
   'manifest',
   'includeAssets',
@@ -786,6 +789,103 @@ export function validateInvites(invites, where = 'createAppShell') {
   }
 }
 
+export const COMPLIANCE_KEYS = [
+  'enabled',
+  'profile',
+  'applicableStandards',
+  'checks',
+  'attestations',
+  'showInDrawer',
+  'routePrefix',
+  'auditReport',
+]
+
+export function validateCompliance(compliance, where = 'createAppShell') {
+  const err = (message) => {
+    throw new Error(`${where}: ${message}`)
+  }
+  const isBuildConfig = where === CONFIG_FILE
+  if (compliance === undefined || compliance === null || compliance === false) {
+    return {
+      enabled: false,
+      profile: 'general',
+      applicableStandards: null,
+      checks: [],
+      attestations: {},
+      showInDrawer: true,
+      routePrefix: 'conformidade',
+      auditReport: null,
+    }
+  }
+  if (compliance === true) {
+    return {
+      enabled: true,
+      profile: 'general',
+      applicableStandards: null,
+      checks: [],
+      attestations: {},
+      showInDrawer: true,
+      routePrefix: 'conformidade',
+      auditReport: null,
+    }
+  }
+  if (!isPlainObject(compliance)) err('"compliance" deve ser um objeto ou boolean')
+  for (const key of Object.keys(compliance)) {
+    if (!COMPLIANCE_KEYS.includes(key)) {
+      err(`compliance: "${key}" não é uma opção conhecida (use ${COMPLIANCE_KEYS.map((k) => `"${k}"`).join(', ')})`)
+    }
+    if (isBuildConfig && key === 'checks') {
+      err('compliance.checks deve ser passado em createAppShell() (não em appshell.config.js)')
+    }
+  }
+
+  const {
+    enabled = true,
+    profile = 'general',
+    applicableStandards = null,
+    checks = [],
+    attestations = {},
+    showInDrawer = true,
+    routePrefix = 'conformidade',
+    auditReport = null,
+  } = compliance
+
+  if (typeof enabled !== 'boolean') err('"compliance.enabled" deve ser true ou false')
+  if (typeof profile !== 'string' || !COMPLIANCE_PROFILE_IDS.includes(profile)) {
+    err(`"compliance.profile" deve ser um de: ${COMPLIANCE_PROFILE_IDS.join(', ')}`)
+  }
+  if (applicableStandards !== null) {
+    if (!Array.isArray(applicableStandards)) err('"compliance.applicableStandards" deve ser um array')
+    for (const stdId of applicableStandards) {
+      if (typeof stdId !== 'string' || !COMPLIANCE_STANDARD_IDS.includes(stdId)) {
+        err(`"compliance.applicableStandards" não reconhece "${stdId}"`)
+      }
+    }
+  }
+  if (!isBuildConfig) {
+    if (!Array.isArray(checks)) err('"compliance.checks" deve ser um array')
+    for (const check of checks) {
+      if (!isPlainObject(check) || !check.id || typeof check.run !== 'function') {
+        err('Cada entrada em "compliance.checks" precisa de "id" e função "run"')
+      }
+    }
+  }
+  if (!isPlainObject(attestations)) err('"compliance.attestations" deve ser um objeto { [controlId]: { status, ... } }')
+  if (typeof showInDrawer !== 'boolean') err('"compliance.showInDrawer" deve ser true ou false')
+  if (typeof routePrefix !== 'string' || !routePrefix.trim()) err('"compliance.routePrefix" deve ser texto não vazio')
+
+  return {
+    enabled: Boolean(enabled),
+    profile,
+    applicableStandards: applicableStandards ? [...new Set(applicableStandards)] : null,
+    checks: isBuildConfig ? [] : checks,
+    attestations: { ...attestations },
+    showInDrawer,
+    routePrefix: routePrefix.trim().replace(/^[/#]+|[/#]+$/g, ''),
+    auditReport,
+  }
+}
+
 /** Valida o appshell.config.js (as opções de acessibilidade ficam com
  *  resolveAccessibility, no defineAppShellConfig). Devolve a própria config. */
 export function validateAppConfig(config) {
@@ -834,6 +934,7 @@ export function validateAppConfig(config) {
       fail(`"invites.backend" aponta para "${validatedInvites.backend}", que não está em "backends"`)
     }
   }
+  if (config.compliance !== undefined) validateCompliance(config.compliance, CONFIG_FILE)
 
   if (share !== undefined) {
     if (typeof share !== 'boolean') {
@@ -1066,6 +1167,28 @@ export function mergeAppConfig(config, file = appConfig.config) {
     }
   } else if (config.invites === null) {
     merged.invites = null
+  }
+  if (config.compliance !== null && (file.compliance !== undefined || config.compliance !== undefined)) {
+    if (config.compliance === false || (config.compliance === undefined && file.compliance === false)) {
+      merged.compliance = false
+    } else {
+      const fileComp = isPlainObject(file.compliance) ? file.compliance : file.compliance ? { enabled: true } : {}
+      const configComp = isPlainObject(config.compliance)
+        ? config.compliance
+        : config.compliance
+          ? { enabled: true }
+          : {}
+      const nextComp = { ...fileComp, ...configComp }
+      if (isPlainObject(fileComp.attestations) || isPlainObject(configComp.attestations)) {
+        nextComp.attestations = {
+          ...(isPlainObject(fileComp.attestations) ? fileComp.attestations : {}),
+          ...(isPlainObject(configComp.attestations) ? configComp.attestations : {}),
+        }
+      }
+      merged.compliance = nextComp
+    }
+  } else if (config.compliance === null) {
+    merged.compliance = null
   }
   return merged
 }

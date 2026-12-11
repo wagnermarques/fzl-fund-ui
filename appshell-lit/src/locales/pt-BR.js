@@ -37,6 +37,8 @@ export default {
     organization: 'Organização',
     invites: 'Convites',
     invite: 'Convite',
+    compliance: 'Segurança & Conformidade',
+    compliancePillar: 'Pilar de Conformidade',
     notFound: 'Página não encontrada',
   },
   nav: {
@@ -66,6 +68,7 @@ export default {
     webrtcDrawer: 'Áudio, Vídeo & WebRTC',
     webrtcDrawerShort: 'WebRTC & Chamadas',
     invites: 'Convites',
+    compliance: 'Segurança & Conformidade',
   },
   shell: {
     skipToContent: 'Ir para o conteúdo',

@@ -340,6 +340,12 @@ const SHELL_ROUTE_CRUMB_KEYS = {
     { labelKey: 'routes.invites', href: '#/convites' },
     { labelKey: 'routes.invite' },
   ],
+  conformidade: [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'routes.compliance' }],
+  'conformidade-pilar': [
+    { labelKey: 'crumb.home', href: '#/' },
+    { labelKey: 'routes.compliance', href: '#/conformidade' },
+    { labelKey: 'routes.compliancePillar' },
+  ],
   [NOT_FOUND]: [{ labelKey: 'crumb.home', href: '#/' }, { labelKey: 'crumb.notFound' }],
 }
 

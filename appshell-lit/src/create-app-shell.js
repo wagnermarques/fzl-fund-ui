@@ -13,10 +13,12 @@ import {
   validateWakeLock,
   validateWebRtc,
   validateInvites,
+  validateCompliance,
 } from './app-config.js'
 import { accessibilityService } from './services/accessibility-service.js'
 import { authService, validateAuthProvider } from './services/auth-service.js'
 import { backend, backendService } from './services/backend-service.js'
+import { complianceService } from './services/compliance-service.js'
 import { consentService } from './services/consent-service.js'
 import { i18nService } from './services/i18n-service.js'
 import { inviteService } from './services/invite-service.js'
@@ -30,6 +32,7 @@ import {
   SHELL_EVENTS,
   bridgeAuth,
   bridgeBackends,
+  bridgeCompliance,
   bridgeInvites,
   bridgeNetwork,
   bridgeNotifications,
@@ -249,6 +252,7 @@ export function validateConfig(config) {
     wakeLock = undefined,
     webrtc = undefined,
     invites = undefined,
+    compliance = undefined,
     on = {},
     debug = false,
   } = config
@@ -295,6 +299,7 @@ export function validateConfig(config) {
     wakeLock: validateWakeLock(wakeLock, 'createAppShell'),
     webrtc: validateWebRtc(webrtc, 'createAppShell'),
     invites: validateInvites(invites, 'createAppShell'),
+    compliance: validateCompliance(compliance, 'createAppShell'),
     on: validateListeners(on),
     debug,
   }
@@ -320,6 +325,7 @@ function connectEvents({ on, debug }) {
     bridgeWakeLock(shellEvents, wakeLockService),
     bridgeWebRtc(shellEvents, webrtcService),
     bridgeInvites(shellEvents, inviteService),
+    bridgeCompliance(shellEvents, complianceService),
     bridgeBackends(shellEvents, backendService),
     // Checagem de saúde dos backends quando faz sentido de novo: a rede
     // voltou (sempre) ou o app voltou ao primeiro plano (no máximo a cada
@@ -384,6 +390,7 @@ export function createAppShell(config) {
     wakeLock,
     webrtc,
     invites,
+    compliance,
     on,
     debug,
   } = validateConfig({ ...merged, push: withPushBackend(merged?.push) })
@@ -414,6 +421,16 @@ export function createAppShell(config) {
   wakeLockService.use(wakeLock)
   webrtcService.use(webrtc)
   inviteService.use(invites)
+  complianceService.use(compliance, {
+    providers: {
+      getAppConfig: () => appConfig.config,
+      getConsent: () => consentService.get(),
+      getAccessibility: () => accessibilityService.config,
+      getWebRtc: () => webrtcService.getConfig(),
+      getNetwork: () => ({ online: networkService.isOnline(), kind: networkService.kind() }),
+      getI18n: () => i18nService.getSupportedLocales(),
+    },
+  })
   backendService.checkAll({ force: true })
 
   const shell = document.createElement('app-shell')

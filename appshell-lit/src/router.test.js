@@ -207,4 +207,19 @@ describe('navigate e createRouter', () => {
     fireHashChange()
     expect(onChange).toHaveBeenCalledTimes(2)
   })
+
+  it('resolve rotas de conformidade e segurança por pilar', () => {
+    expect(resolveRoute('#/conformidade')).toEqual({
+      name: 'conformidade',
+      params: {},
+      query: {},
+      segments: ['conformidade'],
+    })
+    expect(resolveRoute('#/seguranca/privacidade-dados')).toEqual({
+      name: 'conformidade-pilar',
+      params: { pillar: 'privacidade-dados' },
+      query: {},
+      segments: ['seguranca', 'privacidade-dados'],
+    })
+  })
 })

@@ -36,6 +36,7 @@ flowchart LR
 - [ADR-009: Testabilidade de Acessibilidade (Accessibility Testability), ARC Toolkit e Normas Regulatórias (WCAG 2.2, WAI-ARIA 1.2, LBI)](./architecture/009-accessibility-testability-and-arc-toolkit.md)
 - [ADR-010: Arquitetura Opt-In de WebRTC (Áudio, Vídeo, Tela e P2P `RTCDataChannel`)](./architecture/010-webrtc-opt-in-architecture.md)
 - [ADR-011: Opt-In Multi-Purpose User Invitations Architecture](./architecture/011-user-invitations-opt-in-architecture.md)
+- [ADR-012: Security, Privacy & Regulatory Compliance Infrastructure](./architecture/012-security-privacy-compliance-architecture.md)
 
 ### Feature Roadmaps & Planning (`docs/roadmap/`)
 - [Internationalization (i18n) & Localization (l10n) Roadmap](./roadmap/i18n-roadmap.md)
@@ -44,6 +45,7 @@ flowchart LR
 - [Consuming `<fzl-*>` Widgets in Host Applications (Angular, React, Vue, Plain HTML)](./guides/host-integration.md)
 - [Migrar Dados do Usuário e CRUD Local-First](./guides/migrar-para-user-data-e-crud.md)
 - [User Invitations — Opt-In AppShell & Web Components Guide](./guides/user-invitations.md)
+- [Security, Privacy & Regulatory Compliance — Appshell Hub & Consumer Tests Guide](./guides/security-and-compliance.md)
 - [AppShell Deployment, Release Strategy & Rollback Guide](../appshell-lit/documentation/deploy.md)
 
 ### Reactive Controllers (`docs/controllers/` & Overview)

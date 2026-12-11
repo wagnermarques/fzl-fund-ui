@@ -24,6 +24,7 @@ import { analyticsService } from '../services/analytics-service.js'
 import { authService } from '../services/auth-service.js'
 import { accessibilityService } from '../services/accessibility-service.js'
 import { consentService } from '../services/consent-service.js'
+import { complianceService } from '../services/compliance-service.js'
 import { inviteService } from '../services/invite-service.js'
 import { organizationService } from '../services/organization-service.js'
 import { pushService } from '../services/push-service.js'
@@ -46,6 +47,7 @@ import {
   navigateToConfigLanguage,
   navigateToInvites,
   navigateToInvite,
+  navigateToCompliance,
   navigateToLogin,
   navigateToSignup,
 } from '../router.js'
@@ -70,6 +72,8 @@ const SHELL_ROUTE_TITLE_KEYS = {
   'config-organizacao': 'routes.organization',
   convites: 'routes.invites',
   convite: 'routes.invite',
+  conformidade: 'routes.compliance',
+  'conformidade-pilar': 'routes.compliancePillar',
   [NOT_FOUND]: 'routes.notFound',
 }
 
@@ -518,6 +522,17 @@ export class AppShell extends LitElement {
                       <md-icon slot="start">send_to_mobile</md-icon>
                       ${this._i18n.t('nav.webPush')}
                     </md-list-item>
+                    ${complianceService.isConfigured() && complianceService.getConfig().showInDrawer !== false
+                      ? html`
+                          <md-list-item
+                            type="button"
+                            @click=${() => this._selectDrawerItem(() => navigateToCompliance())}
+                          >
+                            <md-icon slot="start">verified_user</md-icon>
+                            ${this._i18n.t('nav.compliance')}
+                          </md-list-item>
+                        `
+                      : ''}
                     ${this._asksConsent()
                       ? html`
                           <md-list-item type="button" @click=${() => this._selectDrawerItem(navigateToConfigPrivacy)}>
@@ -864,6 +879,13 @@ export class AppShell extends LitElement {
         if (inviteService.isConfigured()) {
           import('./invite-accept-view.js')
           return html`<invite-accept-view .token=${this._route.params?.token ?? ''}></invite-accept-view>`
+        }
+        return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
+      case 'conformidade':
+      case 'conformidade-pilar':
+        if (complianceService.isConfigured()) {
+          import('./compliance-view.js')
+          return html`<compliance-view .pillarId=${this._route.params?.pillar ?? ''}></compliance-view>`
         }
         return html`<not-found-view .path=${this._route.segments.join('/')}></not-found-view>`
       case NOT_FOUND:

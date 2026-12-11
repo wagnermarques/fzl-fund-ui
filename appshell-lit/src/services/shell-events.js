@@ -67,6 +67,7 @@ export const SHELL_EVENTS = {
   'invite:declined': '{ invitation, user, reason } — convite recusado',
   'invite:revoked': '{ invitation, user } — convite cancelado pelo remetente',
   'invite:error': '{ action, error } — erro no fluxo de convites',
+  'compliance:evaluated': '{ report } — avaliação de segurança e conformidade concluída',
 }
 
 function requireKnown(name, where) {
@@ -239,4 +240,10 @@ export function bridgeWebRtc(events, webrtc) {
 export function bridgeInvites(events, invites) {
   if (!invites?.subscribe) return () => {}
   return invites.subscribe(({ type, ...detail }) => events.emit(`invite:${type}`, detail))
+}
+
+/** compliance:evaluated a partir do complianceService. */
+export function bridgeCompliance(events, compliance) {
+  if (!compliance?.subscribe) return () => {}
+  return compliance.subscribe((report) => events.emit('compliance:evaluated', { report }))
 }

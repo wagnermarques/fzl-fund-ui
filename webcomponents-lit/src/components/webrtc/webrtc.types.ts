@@ -392,6 +392,86 @@ export function buildWebRtcRecommendations(
   return recs;
 }
 
+export interface FzlBrowserConnectionProfile {
+  windowLabel: string;
+  note: string;
+}
+
+/**
+ * Retorna a janela típica de conexão P2P/ICE e orientações específicas para cada navegador.
+ */
+export function getBrowserConnectionProfile(
+  browserName: FzlBrowserName | string,
+): FzlBrowserConnectionProfile {
+  switch (browserName) {
+    case 'Firefox':
+      return {
+        windowLabel: '~10–15 s para estabelecer conexão',
+        note: 'O Firefox costuma encerrar tentativas sem resposta mais rápido (~10–15 s). Se o outro participante demorar, tente entrar novamente.',
+      };
+    case 'Brave':
+      return {
+        windowLabel: '~15–30 s para estabelecer conexão',
+        note: 'No Brave, o Escudo (Shields) pode bloquear ou atrasar a conexão. Se não conectar, permita câmera/microfone e reduza a proteção para este site.',
+      };
+    case 'Safari':
+      return {
+        windowLabel: '~15–30 s para estabelecer conexão',
+        note: 'No Safari (iOS/macOS), é necessário autorizar câmera e microfone após entrar na sala e manter o app em primeiro plano.',
+      };
+    case 'Edge':
+    case 'Chromium/Chrome':
+      return {
+        windowLabel: '~15–30 s para estabelecer conexão',
+        note: 'Navegadores Chromium aguardam cerca de 15–30 s para concluir a conexão e mantêm a tolerância a oscilações por até ~30 s.',
+      };
+    default:
+      return {
+        windowLabel: '~15–30 s para estabelecer conexão',
+        note: 'Mantenha a aba em primeiro plano e autorize o acesso à câmera e ao microfone quando solicitado.',
+      };
+  }
+}
+
+export function parseInviteExpiration(
+  expiresAtParam: string | number | null | undefined,
+): number | null {
+  if (expiresAtParam === null || expiresAtParam === undefined || expiresAtParam === '') {
+    return null;
+  }
+  const parsed = Number(expiresAtParam);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function isInviteExpired(
+  expiresAtMs: number | null | undefined,
+  nowMs = Date.now(),
+): boolean {
+  return typeof expiresAtMs === 'number' && Number.isFinite(expiresAtMs) && nowMs > expiresAtMs;
+}
+
+export function buildTimedInviteUrl(options: {
+  baseUrl: string;
+  routePrefix?: string;
+  roomId: string;
+  ttlMinutes?: number;
+  nowMs?: number;
+}): { url: string; expiresAt: number | null } {
+  const {
+    baseUrl,
+    routePrefix = '#/reuniao/',
+    roomId,
+    ttlMinutes = 0,
+    nowMs = Date.now(),
+  } = options;
+  const expiresAt = ttlMinutes > 0 ? nowMs + ttlMinutes * 60_000 : null;
+  const roomPart = `${baseUrl}${routePrefix}${encodeURIComponent(roomId)}`;
+  return {
+    url: expiresAt ? `${roomPart}?exp=${expiresAt}` : roomPart,
+    expiresAt,
+  };
+}
+
 export function generatePeerId(prefix = 'peer'): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'

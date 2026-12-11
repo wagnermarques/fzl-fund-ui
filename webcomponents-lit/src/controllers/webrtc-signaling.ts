@@ -415,3 +415,161 @@ export class CustomSignalingAdapter implements FzlSignalingAdapter {
     return this._hooks.subscribe(handler);
   }
 }
+
+export interface SupabaseRealtimeChannelLike {
+  on(
+    type: string,
+    filter: { event: string },
+    callback: (payload: { payload: FzlSignalingMessage }) => void,
+  ): SupabaseRealtimeChannelLike;
+  subscribe(callback: (status: string, err?: Error) => void): SupabaseRealtimeChannelLike;
+  send(message: { type: string; event: string; payload: FzlSignalingMessage }): unknown;
+}
+
+export interface SupabaseRealtimeClientLike {
+  channel(
+    name: string,
+    opts?: { config?: { broadcast?: { self?: boolean } } },
+  ): SupabaseRealtimeChannelLike;
+  removeChannel(channel: SupabaseRealtimeChannelLike): Promise<unknown> | unknown;
+}
+
+export interface SupabaseSignalingAdapterOptions {
+  supabase: SupabaseRealtimeClientLike | null;
+  localPeerId?: string;
+  roomId?: string;
+  channelPrefix?: string;
+  onLog?: ((message: string) => void) | null;
+}
+
+/**
+ * Adaptador de sinalização em tempo real utilizando Supabase Realtime Broadcast
+ * para conectar dois participantes em dispositivos ou redes distintas sem backend dedicado.
+ */
+export function createSupabaseSignalingAdapter(
+  options: SupabaseSignalingAdapterOptions,
+): FzlSignalingAdapter & { readonly roomId: string; readonly localPeerId: string } {
+  const {
+    supabase,
+    localPeerId,
+    roomId = 'sala',
+    channelPrefix = 'fzl-webrtc-meeting',
+    onLog = null,
+  } = options;
+
+  const handlers = new Set<(msg: FzlSignalingMessage) => void>();
+  let channel: SupabaseRealtimeChannelLike | null = null;
+  let connected = false;
+  let currentRoomId = roomId;
+  let ownPeerId = localPeerId || generatePeerId('peer');
+
+  const log = (msg: string) => {
+    onLog?.(msg);
+  };
+
+  const dispatch = (msg: FzlSignalingMessage) => {
+    if (!msg || typeof msg !== 'object' || !msg.type) return;
+    if (msg.senderId && msg.senderId === ownPeerId) return;
+    if (msg.targetId && msg.targetId !== ownPeerId) return;
+    log(`← sinal recebido: ${msg.type} (de ${msg.senderId || 'desconhecido'})`);
+    for (const handler of [...handlers]) {
+      handler(msg);
+    }
+  };
+
+  return {
+    kind: 'custom',
+    get connected() {
+      return connected;
+    },
+    get roomId() {
+      return currentRoomId;
+    },
+    get localPeerId() {
+      return ownPeerId;
+    },
+    async connect(nextRoomId?: string) {
+      if (!supabase) {
+        log('ERRO: Cliente Supabase não configurado.');
+        throw new Error('Serviço de sala online indisponível no momento.');
+      }
+      if (nextRoomId) currentRoomId = nextRoomId;
+      await this.disconnect();
+
+      log(`Conectando ao canal da sala "${currentRoomId}" (peerId=${ownPeerId})...`);
+
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const ch = supabase.channel(`${channelPrefix}:${currentRoomId}`, {
+          config: { broadcast: { self: false } },
+        });
+        ch.on('broadcast', { event: 'signal' }, ({ payload }) => {
+          dispatch(payload);
+        });
+        ch.subscribe((status, err) => {
+          log(`Status do canal Realtime: ${status}${err ? ` (${err.message || err})` : ''}`);
+          if (status === 'SUBSCRIBED') {
+            channel = ch;
+            connected = true;
+            this.send({
+              type: 'peer-ready',
+              roomId: currentRoomId,
+              senderId: ownPeerId,
+              timestamp: Date.now(),
+            });
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            if (!settled) {
+              settled = true;
+              reject(new Error(`Não foi possível conectar à sala online (${status}).`));
+            }
+          }
+        });
+      });
+    },
+    async disconnect() {
+      if (channel && supabase) {
+        log(`Desconectando do canal "${currentRoomId}"...`);
+        try {
+          await supabase.removeChannel(channel);
+        } catch {
+          // Ignora erro ao remover canal já encerrado
+        }
+        channel = null;
+      }
+      connected = false;
+    },
+    send(message: FzlSignalingMessage) {
+      if (!channel || !connected) {
+        log(`AVISO: tentativa de enviar "${message?.type}" sem canal conectado.`);
+        return;
+      }
+      if (message?.senderId && message.senderId !== ownPeerId) {
+        ownPeerId = message.senderId;
+      }
+      const payload: FzlSignalingMessage = {
+        ...message,
+        roomId: message.roomId ?? currentRoomId,
+        senderId: message.senderId ?? ownPeerId,
+        timestamp: message.timestamp ?? Date.now(),
+      };
+      if (payload.type !== 'candidate') {
+        log(`→ sinal enviado: ${payload.type}${payload.targetId ? ` (para ${payload.targetId})` : ''}`);
+      }
+      channel.send({
+        type: 'broadcast',
+        event: 'signal',
+        payload,
+      });
+    },
+    subscribe(handler: (msg: FzlSignalingMessage) => void) {
+      handlers.add(handler);
+      return () => {
+        handlers.delete(handler);
+      };
+    },
+  };
+}

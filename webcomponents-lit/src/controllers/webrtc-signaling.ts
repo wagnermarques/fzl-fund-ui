@@ -416,6 +416,12 @@ export class CustomSignalingAdapter implements FzlSignalingAdapter {
   }
 }
 
+export interface SupabasePresenceParticipant {
+  peerId: string;
+  displayName?: string;
+  joinedAt?: number;
+}
+
 export interface SupabaseRealtimeChannelLike {
   on(
     type: string,
@@ -424,12 +430,19 @@ export interface SupabaseRealtimeChannelLike {
   ): SupabaseRealtimeChannelLike;
   subscribe(callback: (status: string, err?: Error) => void): SupabaseRealtimeChannelLike;
   send(message: { type: string; event: string; payload: FzlSignalingMessage }): unknown;
+  track?(payload: SupabasePresenceParticipant): Promise<unknown> | unknown;
+  presenceState?(): Record<string, SupabasePresenceParticipant[]>;
 }
 
 export interface SupabaseRealtimeClientLike {
   channel(
     name: string,
-    opts?: { config?: { broadcast?: { self?: boolean } } },
+    opts?: {
+      config?: {
+        broadcast?: { self?: boolean };
+        presence?: { key?: string };
+      };
+    },
   ): SupabaseRealtimeChannelLike;
   removeChannel(channel: SupabaseRealtimeChannelLike): Promise<unknown> | unknown;
 }
@@ -437,24 +450,32 @@ export interface SupabaseRealtimeClientLike {
 export interface SupabaseSignalingAdapterOptions {
   supabase: SupabaseRealtimeClientLike | null;
   localPeerId?: string;
+  displayName?: string;
   roomId?: string;
   channelPrefix?: string;
   onLog?: ((message: string) => void) | null;
+  onPresenceChange?: ((participants: SupabasePresenceParticipant[]) => void) | null;
 }
 
 /**
- * Adaptador de sinalização em tempo real utilizando Supabase Realtime Broadcast
+ * Adaptador de sinalização em tempo real utilizando Supabase Realtime Broadcast (+ Presence opcional)
  * para conectar dois participantes em dispositivos ou redes distintas sem backend dedicado.
  */
 export function createSupabaseSignalingAdapter(
   options: SupabaseSignalingAdapterOptions,
-): FzlSignalingAdapter & { readonly roomId: string; readonly localPeerId: string } {
+): FzlSignalingAdapter & {
+  readonly roomId: string;
+  readonly localPeerId: string;
+  getParticipants(): SupabasePresenceParticipant[];
+} {
   const {
     supabase,
     localPeerId,
+    displayName = 'Participante',
     roomId = 'sala',
     channelPrefix = 'fzl-webrtc-meeting',
     onLog = null,
+    onPresenceChange = null,
   } = options;
 
   const handlers = new Set<(msg: FzlSignalingMessage) => void>();
@@ -462,9 +483,23 @@ export function createSupabaseSignalingAdapter(
   let connected = false;
   let currentRoomId = roomId;
   let ownPeerId = localPeerId || generatePeerId('peer');
+  let participants: SupabasePresenceParticipant[] = [];
 
   const log = (msg: string) => {
     onLog?.(msg);
+  };
+
+  const syncPresence = () => {
+    if (!channel?.presenceState) return;
+    const state = channel.presenceState();
+    const list: SupabasePresenceParticipant[] = [];
+    for (const entries of Object.values(state)) {
+      if (Array.isArray(entries) && entries[0]) {
+        list.push(entries[0]);
+      }
+    }
+    participants = list;
+    onPresenceChange?.(list);
   };
 
   const dispatch = (msg: FzlSignalingMessage) => {
@@ -488,6 +523,9 @@ export function createSupabaseSignalingAdapter(
     get localPeerId() {
       return ownPeerId;
     },
+    getParticipants() {
+      return participants;
+    },
     async connect(nextRoomId?: string) {
       if (!supabase) {
         log('ERRO: Cliente Supabase não configurado.');
@@ -501,16 +539,27 @@ export function createSupabaseSignalingAdapter(
       await new Promise<void>((resolve, reject) => {
         let settled = false;
         const ch = supabase.channel(`${channelPrefix}:${currentRoomId}`, {
-          config: { broadcast: { self: false } },
+          config: {
+            broadcast: { self: false },
+            presence: { key: ownPeerId },
+          },
         });
         ch.on('broadcast', { event: 'signal' }, ({ payload }) => {
           dispatch(payload);
+        });
+        ch.on('presence', { event: 'sync' }, () => {
+          syncPresence();
         });
         ch.subscribe((status, err) => {
           log(`Status do canal Realtime: ${status}${err ? ` (${err.message || err})` : ''}`);
           if (status === 'SUBSCRIBED') {
             channel = ch;
             connected = true;
+            void ch.track?.({
+              peerId: ownPeerId,
+              displayName,
+              joinedAt: Date.now(),
+            });
             this.send({
               type: 'peer-ready',
               roomId: currentRoomId,
@@ -540,6 +589,8 @@ export function createSupabaseSignalingAdapter(
         }
         channel = null;
       }
+      participants = [];
+      onPresenceChange?.([]);
       connected = false;
     },
     send(message: FzlSignalingMessage) {

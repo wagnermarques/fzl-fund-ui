@@ -147,6 +147,51 @@ export interface FzlManualSignalToken {
 
 export const DEFAULT_STUN_SERVER = 'stun:stun.l.google.com:19302';
 
+export const DEFAULT_FREE_STUN_SERVERS = [
+  'stun:stun.l.google.com:19302',
+  'stun:stun1.l.google.com:19302',
+  'stun:stun.cloudflare.com:3478',
+] as const;
+
+export interface ResolveIceServersOptions {
+  stunUrls?: readonly string[];
+  turnEndpoint?: string;
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Monta lista de servidores ICE combinando múltiplos STUN públicos gratuitos e,
+ * opcionalmente, credenciais TURN dinâmicas obtidas de um endpoint REST.
+ */
+export async function resolveIceServers(
+  options: ResolveIceServersOptions = {},
+): Promise<RTCIceServer[]> {
+  const {
+    stunUrls = DEFAULT_FREE_STUN_SERVERS,
+    turnEndpoint = '',
+    fetchImpl = typeof fetch === 'function' ? fetch : undefined,
+  } = options;
+
+  const baseServers: RTCIceServer[] = stunUrls.filter(Boolean).map((urls) => ({ urls }));
+
+  if (turnEndpoint && fetchImpl) {
+    try {
+      const res = await fetchImpl(turnEndpoint);
+      if (res.ok) {
+        const data = (await res.json()) as { iceServers?: RTCIceServer[] } | RTCIceServer[];
+        const extra = Array.isArray(data) ? data : data?.iceServers;
+        if (Array.isArray(extra) && extra.length > 0) {
+          return [...baseServers, ...extra.filter((item) => item && item.urls)];
+        }
+      }
+    } catch {
+      // Fallback silencioso para os servidores STUN gratuitos
+    }
+  }
+
+  return baseServers.length > 0 ? baseServers : [{ urls: DEFAULT_STUN_SERVER }];
+}
+
 /**
  * Converte configuração de servidores ICE (JSON array, lista separada por vírgulas ou `RTCIceServer[]`)
  * para `RTCIceServer[]`, garantindo ao menos o servidor STUN padrão quando vazio.

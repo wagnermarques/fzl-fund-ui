@@ -293,6 +293,9 @@ export class FzlWebRtcCall extends FzlWidgetMixin(LitElement) {
   @property({ type: Boolean, attribute: 'enable-chat', reflect: true })
   enableChat = true;
 
+  @property({ type: Boolean, attribute: 'hide-signaling-picker', reflect: true })
+  hideSignalingPicker = false;
+
   @property({ attribute: false })
   signalingAdapter: FzlSignalingAdapter | null = null;
 
@@ -437,19 +440,23 @@ export class FzlWebRtcCall extends FzlWidgetMixin(LitElement) {
     return html`
       <div class="call-shell" part="container">
         <div class="top-bar">
-          <div class="field">
-            <label for="call-sig-mode">Sinalização</label>
-            <select
-              id="call-sig-mode"
-              .value=${this.signalingMode}
-              @change=${(e: Event) => (this.signalingMode = (e.target as HTMLSelectElement).value as FzlSignalingMode)}
-            >
-              <option value="broadcast">Abas do Navegador (BroadcastChannel)</option>
-              <option value="manual">Convite Serverless (Copiar/Colar Link/SDP)</option>
-              <option value="websocket">Servidor WebSocket (wss://)</option>
-              ${this.signalingAdapter ? html`<option value="custom">Adaptador Customizado</option>` : nothing}
-            </select>
-          </div>
+          ${this.hideSignalingPicker
+            ? nothing
+            : html`
+                <div class="field">
+                  <label for="call-sig-mode">Sinalização</label>
+                  <select
+                    id="call-sig-mode"
+                    .value=${this.signalingMode}
+                    @change=${(e: Event) => (this.signalingMode = (e.target as HTMLSelectElement).value as FzlSignalingMode)}
+                  >
+                    <option value="broadcast">Abas do Navegador (BroadcastChannel)</option>
+                    <option value="manual">Convite Serverless (Copiar/Colar Link/SDP)</option>
+                    <option value="websocket">Servidor WebSocket (wss://)</option>
+                    ${this.signalingAdapter ? html`<option value="custom">Adaptador Customizado</option>` : nothing}
+                  </select>
+                </div>
+              `}
 
           ${!showManual
             ? html`

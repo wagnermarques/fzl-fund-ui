@@ -77,6 +77,12 @@ describe('validateConfig', () => {
         routePrefix: 'conformidade',
         auditReport: null,
       },
+      installPrompt: {
+        enabled: true,
+        iosHint: true,
+        dismissDays: 14,
+        showInDrawer: true,
+      },
       on: {},
       debug: false,
     })
@@ -565,6 +571,25 @@ describe('validateConfig — invites (opt-in)', () => {
     expect(active.enabled).toBe(true)
     expect(active.profile).toBe('finance')
     expect(active.checks[0].id).toBe('custom-1')
+  })
+
+  it('habilita installPrompt por padrão e permite opt-out em createAppShell()', () => {
+    expect(validateConfig(base).installPrompt).toEqual({
+      enabled: true,
+      iosHint: true,
+      dismissDays: 14,
+      showInDrawer: true,
+    })
+    expect(validateConfig({ ...base, installPrompt: false }).installPrompt).toEqual({
+      enabled: false,
+      iosHint: false,
+      dismissDays: 14,
+      showInDrawer: false,
+    })
+    expect(validateConfig({ ...base, installPrompt: { enabled: false } }).installPrompt.enabled).toBe(false)
+    expect(() => validateConfig({ ...base, installPrompt: { dismissDays: -5 } })).toThrow(
+      /createAppShell: "installPrompt\.dismissDays"/,
+    )
   })
 })
 

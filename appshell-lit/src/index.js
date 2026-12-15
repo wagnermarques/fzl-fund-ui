@@ -54,6 +54,7 @@ export {
   validateWebRtc,
   validateInvites,
   validateCompliance,
+  validateInstallPrompt,
 } from './app-config.js'
 export {
   COMPLIANCE_PILLARS,
@@ -64,6 +65,7 @@ export {
   resolveApplicableStandards,
 } from './compliance/standards.js'
 export { complianceService, createComplianceService } from './services/compliance-service.js'
+export { installService, createInstallService } from './services/install-service.js'
 export { i18nService, t } from './services/i18n-service.js'
 export { I18nController } from './services/i18n-controller.js'
 export { authService, localProvider } from './services/auth-service.js'

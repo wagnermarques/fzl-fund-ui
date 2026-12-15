@@ -36,6 +36,9 @@ export const SHELL_EVENTS = {
   'pwa:update-available': '{} — há versão nova esperando (o toast "Atualizar" aparece)',
   'pwa:offline-ready': '{} — o service worker terminou o cache; o app já abre sem rede',
   'pwa:installed': '{} — o usuário instalou o app',
+  'pwa:install-available': '{ mode } — prompt de instalação do PWA disponível (native | ios)',
+  'pwa:install-accepted': '{} — o usuário aceitou instalar o aplicativo pelo prompt',
+  'pwa:install-dismissed': '{ source } — o usuário dispensou o prompt de instalação (native | banner)',
   'consent:change': '{ consent } — granted | denied',
   'a11y:change': '{ preferences } — tema, fonte ou tamanho do texto mudou',
   'notification:new': '{ notification, userId } — notificação nova no sino do cabeçalho (notificationService.add)',
@@ -246,4 +249,10 @@ export function bridgeInvites(events, invites) {
 export function bridgeCompliance(events, compliance) {
   if (!compliance?.subscribe) return () => {}
   return compliance.subscribe((report) => events.emit('compliance:evaluated', { report }))
+}
+
+/** pwa:install-* a partir do installService. */
+export function bridgeInstallPrompt(events, install) {
+  if (!install?.onEvent) return () => {}
+  return install.onEvent(({ type, ...detail }) => events.emit(`pwa:${type}`, detail))
 }

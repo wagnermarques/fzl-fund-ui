@@ -9,6 +9,7 @@ import './config-backend-view.js'
 import './config-language-view.js'
 import './config-organization-view.js'
 import './consent-banner.js'
+import './install-prompt-banner.js'
 import './nav-accordion.js'
 import './app-footer.js'
 import './app-header.js'
@@ -25,6 +26,7 @@ import { authService } from '../services/auth-service.js'
 import { accessibilityService } from '../services/accessibility-service.js'
 import { consentService } from '../services/consent-service.js'
 import { complianceService } from '../services/compliance-service.js'
+import { installService } from '../services/install-service.js'
 import { inviteService } from '../services/invite-service.js'
 import { organizationService } from '../services/organization-service.js'
 import { pushService } from '../services/push-service.js'
@@ -92,6 +94,7 @@ export class AppShell extends LitElement {
     _user: { state: true },
     _consent: { state: true },
     _orgConfig: { state: true },
+    _installState: { state: true },
   }
 
   static styles = css`
@@ -139,6 +142,7 @@ export class AppShell extends LitElement {
        position: fixed dentro das views continua relativo à viewport. */
     app-header,
     fzl-lit-crumb,
+    install-prompt-banner,
     main,
     consent-banner,
     app-footer {
@@ -151,6 +155,7 @@ export class AppShell extends LitElement {
        próprias (ex.: md-text-button) pode escapar do empilhamento do
        drawer e continuar clicável. */
     fzl-lit-crumb[inert],
+    install-prompt-banner[inert],
     main[inert],
     consent-banner[inert],
     app-footer[inert] {
@@ -221,6 +226,7 @@ export class AppShell extends LitElement {
     this._user = null
     this._consent = null
     this._orgConfig = organizationService.getConfig()
+    this._installState = installService.getState()
     this._i18n = new I18nController(this)
     this._swRegistration = null
     this._updateSW = registerSW({
@@ -296,6 +302,7 @@ export class AppShell extends LitElement {
       }
     })
     this._unsubscribeOrg = organizationService.subscribe((cfg) => (this._orgConfig = cfg))
+    this._unsubscribeInstall = installService.subscribe((state) => (this._installState = state))
     this._unsubscribeI18nTitle = i18nService.subscribe(() => {
       setDocumentTitle(this._routeTitle(this._route), this.title)
     })
@@ -323,6 +330,7 @@ export class AppShell extends LitElement {
     this._unsubscribeAuth?.()
     this._unsubscribeConsent?.()
     this._unsubscribeOrg?.()
+    this._unsubscribeInstall?.()
     this._unsubscribeI18nTitle?.()
     document.removeEventListener('visibilitychange', this._onVisibilityChange)
     window.removeEventListener('appinstalled', this._onAppInstalled)
@@ -381,6 +389,14 @@ export class AppShell extends LitElement {
   _selectDrawerItem(navigate) {
     navigate()
     this._drawerOpen = false
+  }
+
+  _installFromDrawer() {
+    if (installService.canPrompt()) {
+      installService.promptInstall()
+    } else {
+      installService.resetDismissal()
+    }
   }
 
   _canGoBack() {
@@ -522,6 +538,17 @@ export class AppShell extends LitElement {
                       <md-icon slot="start">send_to_mobile</md-icon>
                       ${this._i18n.t('nav.webPush')}
                     </md-list-item>
+                    ${this._installState?.showInDrawer
+                      ? html`
+                          <md-list-item
+                            type="button"
+                            @click=${() => this._selectDrawerItem(() => this._installFromDrawer())}
+                          >
+                            <md-icon slot="start">install_mobile</md-icon>
+                            ${this._i18n.t('pwa.installDrawerAction')}
+                          </md-list-item>
+                        `
+                      : ''}
                     ${complianceService.isConfigured() && complianceService.getConfig().showInDrawer !== false
                       ? html`
                           <md-list-item
@@ -554,6 +581,16 @@ export class AppShell extends LitElement {
             : ''}
         </div>
       </md-navigation-drawer-modal>
+
+      ${this._installState?.shouldShowPrompt
+        ? html`
+            <install-prompt-banner
+              ?inert=${this._drawerOpen}
+              .appName=${this.title}
+              .mode=${this._installState.mode}
+            ></install-prompt-banner>
+          `
+        : ''}
 
       <main ?inert=${this._drawerOpen}>${this._renderRoute()}</main>
 

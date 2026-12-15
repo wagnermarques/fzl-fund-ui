@@ -11,6 +11,7 @@ import {
   validateOrganization,
   validateSocialAuth,
   validateWakeLock,
+  validateInstallPrompt,
 } from './app-config.js'
 
 describe('validateAppConfig', () => {
@@ -534,6 +535,44 @@ describe('validateAppConfig — invites (opt-in)', () => {
     )
     expect(config.invites.basePath).toBe('/v2/invites')
     expect(sources['invites.basePath']).toBe('VITE_APPSHELL_INVITES_BASE_PATH')
+  })
+})
+
+describe('installPrompt (opt-out)', () => {
+  it('vem habilitado por padrão e aceita opt-out via false, null ou { enabled: false }', () => {
+    expect(validateInstallPrompt(undefined)).toEqual({
+      enabled: true,
+      iosHint: true,
+      dismissDays: 14,
+      showInDrawer: true,
+    })
+    expect(validateInstallPrompt(false)).toEqual({
+      enabled: false,
+      iosHint: false,
+      dismissDays: 14,
+      showInDrawer: false,
+    })
+    expect(validateInstallPrompt({ enabled: false })).toEqual({
+      enabled: false,
+      iosHint: false,
+      dismissDays: 14,
+      showInDrawer: false,
+    })
+  })
+
+  it('valida opções no appshell.config.js e preserva opt-out no mergeAppConfig', () => {
+    expect(() => validateAppConfig({ installPrompt: false })).not.toThrow()
+    expect(() => validateAppConfig({ installPrompt: { enabled: true, dismissDays: 30, iosHint: false } })).not.toThrow()
+    expect(() => validateAppConfig({ installPrompt: 'sim' })).toThrow(/"installPrompt" deve ser um objeto ou boolean/)
+    expect(() => validateAppConfig({ installPrompt: { extra: 1 } })).toThrow(/installPrompt: "extra"/)
+    expect(() => validateAppConfig({ installPrompt: { dismissDays: -1 } })).toThrow(/installPrompt\.dismissDays/)
+
+    expect(mergeAppConfig({}, { installPrompt: false }).installPrompt).toBe(false)
+    expect(mergeAppConfig({ installPrompt: false }, { installPrompt: true }).installPrompt).toBe(false)
+    expect(mergeAppConfig({ installPrompt: { enabled: false } }, { installPrompt: { dismissDays: 5 } }).installPrompt).toEqual({
+      dismissDays: 5,
+      enabled: false,
+    })
   })
 })
 

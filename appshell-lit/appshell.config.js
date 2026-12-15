@@ -31,6 +31,15 @@ export default defineAppShellConfig({
     textScale: { min: 1, max: 2 },
     defaults: { font: 'system', theme: 'system', textScale: 1 },
   },
+  // Prompt de instalação do PWA (opt-out: habilitado por padrão em todo app;
+  // apps consumidores podem desabilitar com `installPrompt: false` ou
+  // `installPrompt: { enabled: false }` aqui ou no createAppShell()).
+  installPrompt: {
+    enabled: true,
+    iosHint: true,
+    dismissDays: 14,
+    showInDrawer: true,
+  },
   // Screen Wake Lock API (navigator.wakeLock): mantém a tela acesa enquanto o
   // PWA estiver visível em primeiro plano; libera ao minimizar e reativa ao voltar.
   wakeLock: {

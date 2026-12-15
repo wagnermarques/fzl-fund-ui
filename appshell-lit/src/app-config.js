@@ -55,6 +55,7 @@ const KNOWN_KEYS = [
   'webrtc',
   'invites',
   'compliance',
+  'installPrompt',
   'base',
   'manifest',
   'includeAssets',
@@ -103,6 +104,7 @@ export const SOCIAL_AUTH_KEYS = [
   'providers',
 ]
 export const WAKE_LOCK_KEYS = ['enabled', 'defaultActive']
+export const INSTALL_PROMPT_KEYS = ['enabled', 'iosHint', 'dismissDays', 'showInDrawer']
 
 export const WEBRTC_KEYS = [
   'enabled',
@@ -539,6 +541,44 @@ export function validateWakeLock(wakeLock, where = CONFIG_FILE) {
   return { enabled: true, defaultActive }
 }
 
+/** Valida a configuração opt-out do prompt de instalação PWA
+ *  (`installPrompt.enabled` é true por padrão; apps podem desabilitar com
+ *  `installPrompt: false` ou `installPrompt: { enabled: false }`). */
+export function validateInstallPrompt(installPrompt, where = CONFIG_FILE) {
+  const err = (message) => {
+    throw new Error(`${where}: ${message}`)
+  }
+  const disabled = (dismissDays = 14) => ({
+    enabled: false,
+    iosHint: false,
+    dismissDays,
+    showInDrawer: false,
+  })
+  if (installPrompt === false || installPrompt === null) {
+    return disabled()
+  }
+  if (installPrompt === undefined || installPrompt === true) {
+    return { enabled: true, iosHint: true, dismissDays: 14, showInDrawer: true }
+  }
+  if (!isPlainObject(installPrompt)) err('"installPrompt" deve ser um objeto ou boolean')
+  for (const key of Object.keys(installPrompt)) {
+    if (!INSTALL_PROMPT_KEYS.includes(key)) {
+      err(
+        `installPrompt: "${key}" não é uma opção conhecida (use ${INSTALL_PROMPT_KEYS.map((k) => `"${k}"`).join(', ')})`,
+      )
+    }
+  }
+  const { enabled = true, iosHint = true, dismissDays = 14, showInDrawer = true } = installPrompt
+  if (typeof enabled !== 'boolean') err('"installPrompt.enabled" deve ser true ou false')
+  if (typeof iosHint !== 'boolean') err('"installPrompt.iosHint" deve ser true ou false')
+  if (typeof dismissDays !== 'number' || !Number.isFinite(dismissDays) || dismissDays < 0) {
+    err('"installPrompt.dismissDays" deve ser um número >= 0')
+  }
+  if (typeof showInDrawer !== 'boolean') err('"installPrompt.showInDrawer" deve ser true ou false')
+  if (enabled === false) return disabled(dismissDays)
+  return { enabled: true, iosHint, dismissDays, showInDrawer }
+}
+
 /** Valida a configuração opt-in de WebRTC (`webrtc.enabled` é false por padrão). */
 export function validateWebRtc(webrtc, where = 'createAppShell') {
   const err = (message) => {
@@ -935,6 +975,7 @@ export function validateAppConfig(config) {
     }
   }
   if (config.compliance !== undefined) validateCompliance(config.compliance, CONFIG_FILE)
+  if (config.installPrompt !== undefined) validateInstallPrompt(config.installPrompt, CONFIG_FILE)
 
   if (share !== undefined) {
     if (typeof share !== 'boolean') {
@@ -1189,6 +1230,25 @@ export function mergeAppConfig(config, file = appConfig.config) {
     }
   } else if (config.compliance === null) {
     merged.compliance = null
+  }
+  if (config.installPrompt !== null && (file.installPrompt !== undefined || config.installPrompt !== undefined)) {
+    if (config.installPrompt === false || (config.installPrompt === undefined && file.installPrompt === false)) {
+      merged.installPrompt = false
+    } else {
+      const fileInstall = isPlainObject(file.installPrompt)
+        ? file.installPrompt
+        : file.installPrompt
+          ? { enabled: true }
+          : {}
+      const configInstall = isPlainObject(config.installPrompt)
+        ? config.installPrompt
+        : config.installPrompt
+          ? { enabled: true }
+          : {}
+      merged.installPrompt = { ...fileInstall, ...configInstall }
+    }
+  } else if (config.installPrompt === null) {
+    merged.installPrompt = null
   }
   return merged
 }

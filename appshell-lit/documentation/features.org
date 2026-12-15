@@ -323,6 +323,9 @@ shellEvents.onAny((nome, detalhe) => ...)
 | =pwa:update-available= | ={}=                                 | Há versão nova (o toast "Atualizar" aparece).                 |
 | =pwa:offline-ready=    | ={}=                                 | O service worker terminou o cache; o app já abre sem rede.    |
 | =pwa:installed=        | ={}=                                 | O usuário instalou o app.                                     |
+| =pwa:install-available= | ={ mode }=                          | Prompt de instalação do PWA disponível (=native= ou =ios=).   |
+| =pwa:install-accepted=  | ={}=                                | Usuário aceitou instalar o aplicativo pelo prompt do shell.   |
+| =pwa:install-dismissed= | ={ source }=                        | Usuário dispensou o prompt (=native= ou =banner=).            |
 | =consent:change=       | ={ consent }=                        | Consentimento de analytics mudou (=granted=/=denied=).        |
 | =a11y:change=          | ={ preferences }=                    | Tema, fonte ou tamanho do texto mudou.                        |
 | =notification:new=     | ={ notification, userId }=           | Notificação nova no sino do cabeçalho (=notificationService.add=). |
@@ -484,6 +487,10 @@ Em conformidade com a LGPD e o Google Consent Mode v2, o módulo =consentService
 - Script utilitário em =scripts/generate-icons.mjs= (usando a biblioteca =sharp=).
 - Gera automaticamente os 11 tamanhos necessários de ícones PWA (48px a 512px, incluindo versão maskable) a partir de um único =favicon.svg=.
 - Executável como comando de linha: =npx appshell-generate-icons --svg ./public/favicon.svg --out ./public/icons=.
+
+** Prompt de Instalação PWA (opt-out)
+- Habilitado por padrão ao abrir o aplicativo: o =installService= (=src/services/install-service.js=) captura =beforeinstallprompt= no carregamento, detecta modo já instalado (=display-mode: standalone= / =navigator.standalone= / =appinstalled=) e também exibe instruções no Safari iOS (=iosHint: true=) por meio do banner não intrusivo =<install-prompt-banner>= e da ação no drawer.
+- Para *opt-out* completo em aplicações consumidoras, defina =installPrompt: false= ou =installPrompt: { enabled: false }= em =appshell.config.js= ou em =createAppShell()=. Opções disponíveis: ={ enabled: true, iosHint: true, dismissDays: 14, showInDrawer: true }=.
 
 ---
 

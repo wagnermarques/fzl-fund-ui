@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   bridgeAuth,
+  bridgeInstallPrompt,
   bridgeNetwork,
   bridgeNotifications,
   bridgeOrganization,
@@ -300,6 +301,30 @@ describe('bridgeNetwork e bridgePreferences', () => {
       ['webrtc:peer-connected', { peerId: 'peer-2', roomId: 'sala-1' }],
       ['webrtc:data-received', { topic: 'chat', data: { ok: true }, senderId: 'peer-2' }],
       ['webrtc:call-ended', { roomId: 'sala-1', reason: 'local' }],
+    ])
+  })
+
+  it('eventos do installService viram pwa:install-*', () => {
+    const events = createShellEvents()
+    const listeners = new Set()
+    const install = {
+      onEvent: (fn) => {
+        listeners.add(fn)
+        return () => listeners.delete(fn)
+      },
+    }
+    const log = vi.fn()
+    events.onAny(log)
+    const off = bridgeInstallPrompt(events, install)
+    listeners.forEach((fn) => fn({ type: 'install-available', mode: 'native' }))
+    listeners.forEach((fn) => fn({ type: 'install-accepted' }))
+    listeners.forEach((fn) => fn({ type: 'install-dismissed', source: 'banner' }))
+    off()
+    expect(listeners.size).toBe(0)
+    expect(log.mock.calls).toEqual([
+      ['pwa:install-available', { mode: 'native' }],
+      ['pwa:install-accepted', {}],
+      ['pwa:install-dismissed', { source: 'banner' }],
     ])
   })
 })

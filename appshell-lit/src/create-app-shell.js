@@ -14,6 +14,7 @@ import {
   validateWebRtc,
   validateInvites,
   validateCompliance,
+  validateInstallPrompt,
 } from './app-config.js'
 import { accessibilityService } from './services/accessibility-service.js'
 import { authService, validateAuthProvider } from './services/auth-service.js'
@@ -21,6 +22,7 @@ import { backend, backendService } from './services/backend-service.js'
 import { complianceService } from './services/compliance-service.js'
 import { consentService } from './services/consent-service.js'
 import { i18nService } from './services/i18n-service.js'
+import { installService } from './services/install-service.js'
 import { inviteService } from './services/invite-service.js'
 import { networkService } from './services/network-service.js'
 import { notificationService } from './services/notification-service.js'
@@ -33,6 +35,7 @@ import {
   bridgeAuth,
   bridgeBackends,
   bridgeCompliance,
+  bridgeInstallPrompt,
   bridgeInvites,
   bridgeNetwork,
   bridgeNotifications,
@@ -253,6 +256,7 @@ export function validateConfig(config) {
     webrtc = undefined,
     invites = undefined,
     compliance = undefined,
+    installPrompt = undefined,
     on = {},
     debug = false,
   } = config
@@ -300,6 +304,7 @@ export function validateConfig(config) {
     webrtc: validateWebRtc(webrtc, 'createAppShell'),
     invites: validateInvites(invites, 'createAppShell'),
     compliance: validateCompliance(compliance, 'createAppShell'),
+    installPrompt: validateInstallPrompt(installPrompt, 'createAppShell'),
     on: validateListeners(on),
     debug,
   }
@@ -326,6 +331,7 @@ function connectEvents({ on, debug }) {
     bridgeWebRtc(shellEvents, webrtcService),
     bridgeInvites(shellEvents, inviteService),
     bridgeCompliance(shellEvents, complianceService),
+    bridgeInstallPrompt(shellEvents, installService),
     bridgeBackends(shellEvents, backendService),
     // Checagem de saúde dos backends quando faz sentido de novo: a rede
     // voltou (sempre) ou o app voltou ao primeiro plano (no máximo a cada
@@ -391,6 +397,7 @@ export function createAppShell(config) {
     webrtc,
     invites,
     compliance,
+    installPrompt,
     on,
     debug,
   } = validateConfig({ ...merged, push: withPushBackend(merged?.push) })
@@ -421,6 +428,7 @@ export function createAppShell(config) {
   wakeLockService.use(wakeLock)
   webrtcService.use(webrtc)
   inviteService.use(invites)
+  installService.use(installPrompt)
   complianceService.use(compliance, {
     providers: {
       getAppConfig: () => appConfig.config,

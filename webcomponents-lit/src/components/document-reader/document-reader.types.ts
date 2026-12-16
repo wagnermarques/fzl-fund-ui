@@ -80,6 +80,8 @@ export interface FzlPdfRect {
   top: number;
   width: number;
   height: number;
+  /** Source page (1-based) when a selection spans multiple PDF pages. */
+  page?: number;
 }
 
 export type FzlReaderViewMode = 'text' | 'pdf';

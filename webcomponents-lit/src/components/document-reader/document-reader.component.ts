@@ -759,6 +759,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
 
   private _offsets: number[] = [];
   private _plainText = '';
+  private _normPlainCache: NormalizedSearchIndex | null = null;
   private _savedRootOverflow: string | null = null;
   private _usingPopover = false;
   private _annotations: (FzlReaderAnnotation & { pending?: boolean })[] = [];
@@ -873,6 +874,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       this._blocks = blocks.length ? blocks : readerBlocksFromText(this.text);
       this._offsets = readerBlockOffsets(this._blocks);
       this._plainText = readerPlainText(this._blocks);
+      this._normPlainCache = null;
       if (this._selection) this._setSelection(null);
     }
     if (changed.has('annotations') || changed.has('pendingRange') || changed.has('blocks') || changed.has('text')) {
@@ -1080,32 +1082,65 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     if (!page || !range || range.collapsed) return null;
     const live = toLiveRange(range);
     if (!live) return null;
-    const blocks = Array.from(page.querySelectorAll<HTMLElement>('.blk'));
-    let first = -1;
-    let last = -1;
-    blocks.forEach((block, i) => {
-      let hit = false;
-      try {
-        hit = live.intersectsNode(block);
-      } catch {
-        hit = false;
-      }
-      if (hit) {
-        if (first < 0) first = i;
-        last = i;
-      }
-    });
-    if (first < 0) return null;
 
-    const firstIndex = Number(blocks[first].dataset.index);
-    const lastIndex = Number(blocks[last].dataset.index);
+    const toBlockEl = (node: Node): HTMLElement | null => {
+      const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+      const blk = el?.closest?.('.blk[data-index]') as HTMLElement | null;
+      return blk && page.contains(blk) ? blk : null;
+    };
+
+    let firstEl = toBlockEl(live.startContainer);
+    let lastEl = toBlockEl(live.endContainer);
+
+    // Fallback when a selection begins/ends on .page or a .pg marker outside .blk
+    if (!firstEl || !lastEl) {
+      const blocks = Array.from(page.querySelectorAll<HTMLElement>('.blk'));
+      let first = -1;
+      for (let i = 0; i < blocks.length; i++) {
+        try {
+          if (live.intersectsNode(blocks[i])) {
+            first = i;
+            break;
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      if (first < 0) return null;
+      let last = first;
+      for (let i = blocks.length - 1; i > first; i--) {
+        try {
+          if (live.intersectsNode(blocks[i])) {
+            last = i;
+            break;
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      firstEl = blocks[first];
+      lastEl = blocks[last];
+    }
+
+    let firstIndex = Number(firstEl.dataset.index);
+    let lastIndex = Number(lastEl.dataset.index);
+    if (!Number.isFinite(firstIndex) || !Number.isFinite(lastIndex)) return null;
+    if (firstIndex > lastIndex) {
+      const tmpEl = firstEl;
+      firstEl = lastEl;
+      lastEl = tmpEl;
+      const tmpIdx = firstIndex;
+      firstIndex = lastIndex;
+      lastIndex = tmpIdx;
+    }
+
     let start = this._offsets[firstIndex];
-    if (blocks[first].contains(live.startContainer)) {
-      start += textLengthBefore(blocks[first], live.startContainer, live.startOffset);
+    if (firstEl.contains(live.startContainer)) {
+      start += textLengthBefore(firstEl, live.startContainer, live.startOffset);
     }
     let end = this._offsets[lastIndex] + this._blocks[lastIndex].text.length;
-    if (blocks[last].contains(live.endContainer)) {
-      end = this._offsets[lastIndex] + textLengthBefore(blocks[last], live.endContainer, live.endOffset);
+    if (lastEl.contains(live.endContainer)) {
+      end = this._offsets[lastIndex] + textLengthBefore(lastEl, live.endContainer, live.endOffset);
     }
 
     const text = this._plainText;
@@ -1603,6 +1638,26 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         }
       }
 
+      const startPageEl = (
+        range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
+      )?.closest?.('.pdf-page') as HTMLElement | null;
+      const endPageEl = (
+        range.endContainer instanceof Element ? range.endContainer : range.endContainer.parentElement
+      )?.closest?.('.pdf-page') as HTMLElement | null;
+      if (startPageEl && endPageEl) {
+        const p1 = Number(startPageEl.dataset.pageNumber || '1');
+        const p2 = Number(endPageEl.dataset.pageNumber || '1');
+        const lo = Math.min(p1, p2);
+        const hi = Math.max(p1, p2);
+        if (hi > lo) {
+          for (let p = lo; p <= hi; p++) {
+            if (!this._renderedPages.has(p) && !this._renderingPages.has(p)) {
+              void this._renderPage(p);
+            }
+          }
+        }
+      }
+
       this._isFirefox ??= typeof navigator !== 'undefined' && /Firefox/i.test(navigator.userAgent);
       if (this._isFirefox) return;
 
@@ -1882,49 +1937,14 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       const endPageDiv = endEl?.closest('.pdf-page') as HTMLElement | null;
       const pageDiv = startPageDiv || endPageDiv;
       if (pageDiv) {
-        const pageNum = Number(pageDiv.dataset.pageNumber || '1');
-        const endPageNum = Number(endPageDiv?.dataset.pageNumber || String(pageNum));
+        const rawStartPage = Number(pageDiv.dataset.pageNumber || '1');
+        const rawEndPage = Number(endPageDiv?.dataset.pageNumber || String(rawStartPage));
+        const pageNum = Math.min(rawStartPage, rawEndPage);
+        const endPageNum = Math.max(rawStartPage, rawEndPage);
         const text = extractPdfRangeText(range);
         if (text) {
-          const pageRect = pageDiv.getBoundingClientRect();
-          const clientRects = Array.from(range.getClientRects()).filter(
-            (r) =>
-              r.width > 0 &&
-              r.height > 0 &&
-              !(pageRect.width > 0 && pageRect.height > 0 && r.width >= pageRect.width * 0.9 && r.height >= pageRect.height * 0.9),
-          );
-          const rects: FzlPdfRect[] =
-            pageRect.width > 0 && pageRect.height > 0
-              ? clientRects.map((r) => ({
-                  left: Math.max(0, (r.left - pageRect.left) / pageRect.width),
-                  top: Math.max(0, (r.top - pageRect.top) / pageRect.height),
-                  width: Math.min(1, r.width / pageRect.width),
-                  height: Math.min(1, r.height / pageRect.height),
-                }))
-              : [];
-
-          let rect: FzlReaderSelectionRect;
-          if (clientRects.length > 0) {
-            const top = Math.min(...clientRects.map((r) => r.top));
-            const right = Math.max(...clientRects.map((r) => r.right));
-            const bottom = Math.max(...clientRects.map((r) => r.bottom));
-            const left = Math.min(...clientRects.map((r) => r.left));
-            rect = { x: left, y: top, width: right - left, height: bottom - top, top, right, bottom, left };
-          } else {
-            const selRect = range.getBoundingClientRect();
-            rect = {
-              x: selRect.x,
-              y: selRect.y,
-              width: selRect.width,
-              height: selRect.height,
-              top: selRect.top,
-              right: selRect.right,
-              bottom: selRect.bottom,
-              left: selRect.left,
-            };
-          }
-
-          const textMatch = this._matchPdfTextInPlainText(text, pageNum, rects[0]?.top);
+          const { rects, rect } = this._collectPdfSelectionRects(range, pageNum, endPageNum, pageDiv);
+          const textMatch = this._matchPdfTextInPlainText(text, pageNum, endPageNum, rects[0]?.top);
           const detail: FzlReaderSelectionDetail = textMatch
             ? {
                 ...buildTextQuote(this._plainText, textMatch.start, textMatch.end, this.contextLength),
@@ -1976,55 +1996,249 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     this._setSelection(null);
   }
 
+  private _collectPdfSelectionRects(
+    range: Range,
+    pageNum: number,
+    endPageNum: number,
+    fallbackPageDiv: HTMLElement,
+  ): { rects: FzlPdfRect[]; rect: FzlReaderSelectionRect } {
+    const rawRects = Array.from(range.getClientRects?.() ?? []).filter((r) => r.width > 0 && r.height > 0);
+    const isMultiPage = endPageNum > pageNum;
+
+    const pageEntries: Array<{ page: number; rect: DOMRect }> = [];
+    if (isMultiPage) {
+      const pageEls = this.renderRoot?.querySelectorAll<HTMLElement>('.pdf-page') ?? [];
+      for (const el of pageEls) {
+        const p = Number(el.dataset.pageNumber || '0');
+        if (p >= pageNum && p <= endPageNum) {
+          const box = el.getBoundingClientRect();
+          if (box.width > 0 && box.height > 0) pageEntries.push({ page: p, rect: box });
+        }
+      }
+    }
+    if (!pageEntries.length) {
+      const box = fallbackPageDiv.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) pageEntries.push({ page: pageNum, rect: box });
+    }
+
+    const findOwner = (r: DOMRect): { page: number; rect: DOMRect } | null => {
+      if (!pageEntries.length) return null;
+      if (pageEntries.length === 1) return pageEntries[0];
+      const midY = (r.top + r.bottom) / 2;
+      let best: { page: number; rect: DOMRect } | null = null;
+      let bestDist = Infinity;
+      for (const entry of pageEntries) {
+        if (midY >= entry.rect.top - 4 && midY <= entry.rect.bottom + 4) {
+          return entry;
+        }
+        const center = (entry.rect.top + entry.rect.bottom) / 2;
+        const dist = Math.abs(midY - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = entry;
+        }
+      }
+      return best;
+    };
+
+    const keptClientRects: DOMRect[] = [];
+    const rects: FzlPdfRect[] = [];
+
+    for (const r of rawRects) {
+      const owner = findOwner(r);
+      if (
+        owner &&
+        r.width >= owner.rect.width * 0.9 &&
+        r.height >= owner.rect.height * 0.9
+      ) {
+        continue;
+      }
+      keptClientRects.push(r);
+      if (!owner) continue;
+
+      const left = Math.max(0, Math.min(1, (r.left - owner.rect.left) / owner.rect.width));
+      const top = Math.max(0, Math.min(1, (r.top - owner.rect.top) / owner.rect.height));
+      const width = Math.min(1 - left, r.width / owner.rect.width);
+      const height = Math.min(1 - top, r.height / owner.rect.height);
+      if (width <= 0 || height <= 0) continue;
+
+      rects.push(isMultiPage ? { left, top, width, height, page: owner.page } : { left, top, width, height });
+    }
+
+    let rect: FzlReaderSelectionRect;
+    if (keptClientRects.length > 0) {
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      let left = Infinity;
+      for (const r of keptClientRects) {
+        if (r.top < top) top = r.top;
+        if (r.right > right) right = r.right;
+        if (r.bottom > bottom) bottom = r.bottom;
+        if (r.left < left) left = r.left;
+      }
+      rect = { x: left, y: top, width: right - left, height: bottom - top, top, right, bottom, left };
+    } else {
+      const selRect = range.getBoundingClientRect();
+      rect = {
+        x: selRect.x,
+        y: selRect.y,
+        width: selRect.width,
+        height: selRect.height,
+        top: selRect.top,
+        right: selRect.right,
+        bottom: selRect.bottom,
+        left: selRect.left,
+      };
+    }
+
+    return { rects, rect };
+  }
+
+  private _getNormalizedPlainIndex(): NormalizedSearchIndex {
+    if (!this._normPlainCache || this._normPlainCache.text !== this._plainText) {
+      this._normPlainCache = buildNormalizedSearchIndex(this._plainText);
+    }
+    return this._normPlainCache;
+  }
+
+  private _pageCharWindow(minPage: number, maxPage: number): { start: number; end: number } | null {
+    if (!this._blocks.length) return null;
+    let firstIdx = -1;
+    let lastIdx = -1;
+    for (let i = 0; i < this._blocks.length; i++) {
+      const p = this._blocks[i].page;
+      if (typeof p === 'number' && p >= minPage && p <= maxPage) {
+        if (firstIdx < 0) firstIdx = i;
+        lastIdx = i;
+      }
+    }
+    if (firstIdx < 0) return null;
+    return {
+      start: this._offsets[firstIdx] ?? 0,
+      end: (this._offsets[lastIdx] ?? 0) + this._blocks[lastIdx].text.length,
+    };
+  }
+
   private _matchPdfTextInPlainText(
     text: string,
     pageNum: number,
+    endPageNum = pageNum,
     firstRectTop?: number,
   ): { start: number; end: number } | null {
     if (!this._plainText || !text) return null;
-    const matches = findFlexibleWhitespaceMatches(this._plainText, text);
-    if (!matches.length) return null;
+    const index = this._getNormalizedPlainIndex();
+    const cleanNeedle = text.replace(/\s+/g, ' ').trim();
+    if (!cleanNeedle) return null;
+
+    const matches = findNormalizedMatches(index, cleanNeedle);
     if (matches.length === 1) return matches[0];
+    if (matches.length > 1) {
+      let best = matches[0];
+      let bestPageDist = Infinity;
+      let bestTopDist = Infinity;
 
-    let best = matches[0];
-    let bestPageDist = Infinity;
-    let bestTopDist = Infinity;
+      for (const m of matches) {
+        const matchPage = this.pageAt(m.start);
+        const pageDist = typeof matchPage === 'number' ? Math.abs(matchPage - pageNum) : 0;
 
-    for (const m of matches) {
-      const matchPage = this.pageAt(m.start);
-      const pageDist = typeof matchPage === 'number' ? Math.abs(matchPage - pageNum) : 0;
-
-      let topDist = 0;
-      if (typeof firstRectTop === 'number') {
-        let pageStart = 0;
-        let pageEnd = this._plainText.length;
-        if (typeof matchPage === 'number' && this._blocks.length) {
-          let firstIdx = -1;
-          let lastIdx = -1;
-          for (let i = 0; i < this._blocks.length; i++) {
-            if (this._blocks[i].page === matchPage) {
-              if (firstIdx < 0) firstIdx = i;
-              lastIdx = i;
-            }
-          }
-          if (firstIdx >= 0) {
-            pageStart = this._offsets[firstIdx];
-            pageEnd = this._offsets[lastIdx] + this._blocks[lastIdx].text.length;
-          }
+        let topDist = 0;
+        if (typeof firstRectTop === 'number') {
+          const win = typeof matchPage === 'number' ? this._pageCharWindow(matchPage, matchPage) : null;
+          const pageStart = win?.start ?? 0;
+          const pageEnd = win?.end ?? this._plainText.length;
+          const span = Math.max(1, pageEnd - pageStart);
+          const relPos = Math.max(0, Math.min(1, (m.start - pageStart) / span));
+          topDist = Math.abs(relPos - firstRectTop);
         }
-        const span = Math.max(1, pageEnd - pageStart);
-        const relPos = Math.max(0, Math.min(1, (m.start - pageStart) / span));
-        topDist = Math.abs(relPos - firstRectTop);
+
+        if (pageDist < bestPageDist || (pageDist === bestPageDist && topDist < bestTopDist)) {
+          best = m;
+          bestPageDist = pageDist;
+          bestTopDist = topDist;
+        }
       }
 
-      if (pageDist < bestPageDist || (pageDist === bestPageDist && topDist < bestTopDist)) {
-        best = m;
-        bestPageDist = pageDist;
-        bestTopDist = topDist;
+      return best;
+    }
+
+    // Large-selection boundary anchoring: when minor mid-passage differences (tables,
+    // page breaks, soft hyphens, reading-order differences) break exact matching,
+    // locate the start and end anchors near [pageNum, endPageNum] so offsets stay accurate.
+    if (cleanNeedle.length < 48) return null;
+
+    const win = this._pageCharWindow(Math.max(1, pageNum - 1), endPageNum + 1);
+    const minChar = win?.start ?? 0;
+    const maxChar = win?.end ?? this._plainText.length;
+
+    const makeAnchor = (fromStart: boolean, targetLen: number): string => {
+      const len = Math.min(targetLen, Math.floor(cleanNeedle.length * 0.45));
+      if (len < 16) return '';
+      if (fromStart) {
+        let slice = cleanNeedle.slice(0, len);
+        const lastSpace = slice.lastIndexOf(' ');
+        if (lastSpace > 14 && cleanNeedle[len] && cleanNeedle[len] !== ' ') {
+          slice = slice.slice(0, lastSpace);
+        }
+        return slice.trim();
+      }
+      const cut = cleanNeedle.length - len;
+      let slice = cleanNeedle.slice(cut);
+      const firstSpace = slice.indexOf(' ');
+      if (firstSpace >= 0 && firstSpace < slice.length - 14 && cut > 0 && cleanNeedle[cut - 1] !== ' ') {
+        slice = slice.slice(firstSpace + 1);
+      }
+      return slice.trim();
+    };
+
+    const anchorLengths = [120, 64, 32];
+    let headMatches: Array<{ start: number; end: number }> = [];
+    let tailMatches: Array<{ start: number; end: number }> = [];
+
+    for (const len of anchorLengths) {
+      const headAnchor = makeAnchor(true, len);
+      if (!headAnchor) continue;
+      headMatches = findNormalizedMatches(index, headAnchor, minChar, maxChar);
+      if (!headMatches.length && (minChar > 0 || maxChar < this._plainText.length)) {
+        headMatches = findNormalizedMatches(index, headAnchor);
+      }
+      if (headMatches.length) break;
+    }
+    if (!headMatches.length) return null;
+
+    for (const len of anchorLengths) {
+      const tailAnchor = makeAnchor(false, len);
+      if (!tailAnchor) continue;
+      tailMatches = findNormalizedMatches(index, tailAnchor, minChar, maxChar);
+      if (!tailMatches.length && (minChar > 0 || maxChar < this._plainText.length)) {
+        tailMatches = findNormalizedMatches(index, tailAnchor);
+      }
+      if (tailMatches.length) break;
+    }
+    if (!tailMatches.length) return null;
+
+    let bestPair: { start: number; end: number } | null = null;
+    let bestScore = Infinity;
+
+    for (const h of headMatches) {
+      const hPage = this.pageAt(h.start);
+      const hPageDist = typeof hPage === 'number' ? Math.abs(hPage - pageNum) : 0;
+      for (const t of tailMatches) {
+        if (t.end <= h.start) continue;
+        const span = t.end - h.start;
+        if (span < cleanNeedle.length * 0.45 || span > cleanNeedle.length * 2.2) continue;
+        const tPage = this.pageAt(t.end - 1);
+        const tPageDist = typeof tPage === 'number' ? Math.abs(tPage - endPageNum) : 0;
+        const lenPenalty = Math.abs(span - cleanNeedle.length) / Math.max(1, cleanNeedle.length);
+        const score = (hPageDist + tPageDist) * 10 + lenPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestPair = { start: h.start, end: t.end };
+        }
       }
     }
 
-    return best;
+    return bestPair;
   }
 
   private _setSelection(detail: FzlReaderSelectionDetail | null) {
@@ -2061,24 +2275,23 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   }
 
   private _computePopoverPos(detail: FzlReaderSelectionDetail): { top: number; left: number } | null {
-    if (this.viewMode === 'pdf') {
-      const scroller = this.renderRoot?.querySelector<HTMLElement>('.scroller');
-      if (!scroller || !detail.rect) return null;
-      const box = scroller.getBoundingClientRect();
-      const half = Math.min(140, box.width / 2);
-      const center = detail.rect.left + detail.rect.width / 2 - box.left;
-      return {
-        top: detail.rect.bottom - box.top + scroller.scrollTop + 8,
-        left: Math.max(half, Math.min(box.width - half, center)),
-      };
-    }
-    const page = this.renderRoot?.querySelector<HTMLElement>('.page');
-    if (!page || !detail.rect) return null;
-    const box = page.getBoundingClientRect();
+    if (!detail.rect) return null;
+    const scroller = this.renderRoot?.querySelector<HTMLElement>('.scroller');
+    const scrollerBox = scroller?.getBoundingClientRect();
+    const isPdf = this.viewMode === 'pdf';
+    const target = isPdf ? scroller : this.renderRoot?.querySelector<HTMLElement>('.page');
+    if (!target) return null;
+    const box = target.getBoundingClientRect();
     const half = Math.min(140, box.width / 2);
     const center = detail.rect.left + detail.rect.width / 2 - box.left;
+
+    let anchorY = detail.rect.bottom + 8;
+    if (scrollerBox && scrollerBox.height > 72 && (detail.rect.top !== 0 || detail.rect.bottom !== 0 || box.height > 0)) {
+      anchorY = Math.max(scrollerBox.top + 8, Math.min(scrollerBox.bottom - 56, anchorY));
+    }
+
     return {
-      top: detail.rect.bottom - box.top + 8,
+      top: isPdf ? anchorY - box.top + (scroller?.scrollTop ?? 0) : anchorY - box.top,
       left: Math.max(half, Math.min(box.width - half, center)),
     };
   }
@@ -2112,12 +2325,15 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     await this.updateComplete;
     if (this.viewMode === 'pdf') {
       const ann = this.annotations.find((a) => String(a.id) === String(id));
-      if (!ann || typeof ann.page !== 'number') return false;
-      this.scrollToPage(ann.page, behavior);
-      const pageEl = this.renderRoot?.querySelector<HTMLElement>(`.pdf-page[data-page-number="${ann.page}"]`);
-      const marks = Array.from(
-        pageEl?.querySelectorAll<HTMLElement>(`.pdf-annotation[data-id="${id}"] .pdf-highlight`) ?? [],
-      );
+      const targetPage =
+        ann && typeof ann.page === 'number'
+          ? ann.page
+          : ann?.rects?.find((r) => typeof r.page === 'number')?.page;
+      if (!ann || typeof targetPage !== 'number') return false;
+      this.scrollToPage(targetPage, behavior);
+      const marks = Array.from(this.renderRoot?.querySelectorAll<HTMLElement>('.pdf-annotation') ?? [])
+        .filter((el) => el.dataset.id === String(id))
+        .flatMap((el) => Array.from(el.querySelectorAll<HTMLElement>('.pdf-highlight')));
       for (const mark of marks) {
         mark.classList.remove('flash');
         void mark.offsetWidth;
@@ -2458,12 +2674,20 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   }
 
   private _renderPdfPageHighlights(pageNum: number) {
-    const pageAnns = this.annotations.filter(
-      (a) => a.page === pageNum && Array.isArray(a.rects) && a.rects.length > 0,
-    );
+    const pageAnns: Array<{ ann: FzlReaderAnnotation; rects: FzlPdfRect[] }> = [];
+    for (const a of this.annotations) {
+      if (!Array.isArray(a.rects) || !a.rects.length) continue;
+      const hasPerPageRects = a.rects.some((r) => typeof r.page === 'number');
+      if (hasPerPageRects) {
+        const matched = a.rects.filter((r) => r.page === pageNum);
+        if (matched.length) pageAnns.push({ ann: a, rects: matched });
+      } else if (a.page === pageNum) {
+        pageAnns.push({ ann: a, rects: a.rects });
+      }
+    }
     if (!pageAnns.length) return null;
 
-    return pageAnns.map((a) => {
+    return pageAnns.map(({ ann: a, rects }) => {
       const active = this.activeAnnotation != null && String(this.activeAnnotation) === String(a.id);
       return html`
         <div
@@ -2472,7 +2696,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
           title=${a.title || ''}
           @click=${(e: Event) => this._onPdfAnnotationClick(e, a)}
         >
-          ${a.rects!.map(
+          ${rects.map(
             (r) => html`
               <div
                 class="pdf-highlight ${active ? 'active' : ''}"
@@ -2752,19 +2976,34 @@ export function extractPdfRangeText(range: Range): string {
   const segments: Segment[] = [];
   let sawBreak = false;
 
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(candidate) {
+      if (candidate.nodeType === Node.ELEMENT_NODE) {
+        const el = candidate as Element;
+        if (
+          el.tagName === 'CANVAS' ||
+          el.classList?.contains('endOfContent') ||
+          el.classList?.contains('pdf-page-number') ||
+          el.classList?.contains('pdf-highlights-layer')
+        ) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (el !== root) {
+          try {
+            if (!range.intersectsNode(el)) return NodeFilter.FILTER_REJECT;
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let subRange: Range | null = null;
   let node: Node | null;
   while ((node = walker.nextNode())) {
     if (node.nodeType === Node.ELEMENT_NODE) {
       const el = node as Element;
-      if (
-        el.classList?.contains('endOfContent') ||
-        el.closest?.('.endOfContent') ||
-        el.classList?.contains('pdf-page-number') ||
-        el.closest?.('.pdf-page-number')
-      ) {
-        continue;
-      }
       if (el.tagName === 'BR') {
         let hit = false;
         try {
@@ -2799,30 +3038,38 @@ export function extractPdfRangeText(range: Range): string {
     const startOff = textNode === range.startContainer ? range.startOffset : 0;
     const endOff = textNode === range.endContainer ? range.endOffset : textNode.data.length;
     const raw = textNode.data.slice(startOff, endOff);
-    if (!raw) continue;
+    if (raw) {
+      if (parentEl === textLayer && /^\s+$/.test(raw)) {
+        if (/[\r\n]/.test(raw) && segments.length > 0) sawBreak = true;
+      } else {
+        let rect: DOMRect | null = null;
+        const isPartial = startOff > 0 || endOff < textNode.data.length;
+        if (!isPartial && parentEl && parentEl !== textLayer && parentEl.tagName === 'SPAN') {
+          const pr = parentEl.getBoundingClientRect?.();
+          if (pr && pr.width > 0 && pr.height > 0) rect = pr;
+        }
+        if (!rect) {
+          try {
+            subRange ??= document.createRange();
+            subRange.setStart(textNode, startOff);
+            subRange.setEnd(textNode, endOff);
+            const r = subRange.getBoundingClientRect?.();
+            if (r && r.width > 0 && r.height > 0) rect = r;
+          } catch {
+            rect = null;
+          }
+        }
+        if (!rect) {
+          const pr = parentEl?.getBoundingClientRect?.();
+          if (pr && pr.width > 0 && pr.height > 0) rect = pr;
+        }
 
-    if (parentEl === textLayer && /^\s+$/.test(raw)) {
-      if (/[\r\n]/.test(raw) && segments.length > 0) sawBreak = true;
-      continue;
+        segments.push({ text: raw, rect, textLayer, sawBreakBefore: sawBreak });
+        sawBreak = false;
+      }
     }
 
-    let rect: DOMRect | null = null;
-    try {
-      const sub = document.createRange();
-      sub.setStart(textNode, startOff);
-      sub.setEnd(textNode, endOff);
-      const r = sub.getBoundingClientRect?.();
-      if (r && r.width > 0 && r.height > 0) rect = r;
-    } catch {
-      rect = null;
-    }
-    if (!rect) {
-      const pr = parentEl?.getBoundingClientRect?.();
-      if (pr && pr.width > 0 && pr.height > 0) rect = pr;
-    }
-
-    segments.push({ text: raw, rect, textLayer, sawBreakBefore: sawBreak });
-    sawBreak = false;
+    if (textNode === range.endContainer) break;
   }
 
   if (!segments.length) {
@@ -2867,11 +3114,13 @@ export function extractPdfRangeText(range: Range): string {
   return normalized || range.toString().replace(/[ \t\r\n]+/g, ' ').trim();
 }
 
-/** Finds all occurrences of `needle` inside `haystack`, collapsing runs of whitespace into single spaces. */
-function findFlexibleWhitespaceMatches(haystack: string, needle: string): Array<{ start: number; end: number }> {
-  const cleanNeedle = needle.replace(/\s+/g, ' ').trim();
-  if (!cleanNeedle || !haystack) return [];
+interface NormalizedSearchIndex {
+  text: string;
+  norm: string;
+  map: number[];
+}
 
+function buildNormalizedSearchIndex(haystack: string): NormalizedSearchIndex {
   const chars: string[] = [];
   const map: number[] = [];
   let inSpace = false;
@@ -2895,12 +3144,29 @@ function findFlexibleWhitespaceMatches(haystack: string, needle: string): Array<
     map.pop();
   }
 
-  const norm = chars.join('');
+  return { text: haystack, norm: chars.join(''), map };
+}
+
+function findNormalizedMatches(
+  index: NormalizedSearchIndex,
+  cleanNeedle: string,
+  minChar = 0,
+  maxChar = index.text.length,
+): Array<{ start: number; end: number }> {
+  const { norm, map } = index;
+  if (!cleanNeedle || !norm) return [];
+
+  let normStart = 0;
+  if (minChar > 0) {
+    while (normStart < map.length && map[normStart] < minChar) normStart++;
+  }
+
   const results: Array<{ start: number; end: number }> = [];
-  let pos = norm.indexOf(cleanNeedle);
+  let pos = norm.indexOf(cleanNeedle, normStart);
   while (pos !== -1) {
     const start = map[pos];
     const end = map[pos + cleanNeedle.length - 1] + 1;
+    if (start >= maxChar) break;
     results.push({ start, end });
     pos = norm.indexOf(cleanNeedle, pos + 1);
   }

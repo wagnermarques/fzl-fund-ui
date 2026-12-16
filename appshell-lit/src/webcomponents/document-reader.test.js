@@ -1195,5 +1195,196 @@ describe('<fzl-document-reader> selection stability regressions', () => {
   });
 });
 
+describe('big selections in text (legislacao) and PDF modes', () => {
+  it('resolves large multi-block text selections directly via boundary blocks without scanning all blocks', async () => {
+    const blocks = Array.from({ length: 400 }, (_, i) => ({
+      type: 'paragraph',
+      text: `Art. ${i + 1}º Disposição normativa número ${i + 1} do texto consolidado.`,
+    }));
+    const el = await mount({ blocks });
+    const blkEls = el.shadowRoot.querySelectorAll('.blk');
+    expect(blkEls.length).toBe(400);
+
+    const startNode = textNodeOf(blkEls[10]);
+    const endNode = textNodeOf(blkEls[380]);
+    const range = document.createRange();
+    range.setStart(startNode, 0);
+    range.setEnd(endNode, endNode.data.length);
+
+    const intersectsSpy = vi.spyOn(range, 'intersectsNode');
+    const detail = el.rangeToSelection(range);
+
+    expect(detail).not.toBeNull();
+    expect(detail.blockIndex).toBe(10);
+    expect(detail.endBlockIndex).toBe(380);
+    expect(detail.start).toBe(el.blockOffsets[10]);
+    expect(detail.end).toBe(el.blockOffsets[380] + blocks[380].text.length);
+    expect(detail.text.startsWith('Art. 11º Disposição normativa')).toBe(true);
+    expect(detail.text.endsWith('número 381 do texto consolidado.')).toBe(true);
+    expect(intersectsSpy).not.toHaveBeenCalled();
+  });
+
+  it('clamps selection popover position inside .scroller viewport for tall selections in both modes', async () => {
+    const blocks = Array.from({ length: 20 }, (_, i) => ({
+      type: 'paragraph',
+      text: `Parágrafo ${i + 1} com conteúdo suficiente para seleção extensa.`,
+    }));
+    const el = await mount({ blocks });
+    const scroller = el.shadowRoot.querySelector('.scroller');
+    const page = el.shadowRoot.querySelector('.page');
+    scroller.getBoundingClientRect = () => ({ left: 0, top: 50, right: 800, bottom: 550, width: 800, height: 500, x: 0, y: 50 });
+    page.getBoundingClientRect = () => ({ left: 40, top: -300, right: 760, bottom: 1700, width: 720, height: 2000, x: 40, y: -300 });
+
+    const startNode = textNodeOf(el.shadowRoot.querySelectorAll('.blk')[1]);
+    const endNode = textNodeOf(el.shadowRoot.querySelectorAll('.blk')[18]);
+    const range = document.createRange();
+    range.setStart(startNode, 0);
+    range.setEnd(endNode, endNode.data.length);
+    range.getBoundingClientRect = () => ({ left: 100, top: 80, right: 600, bottom: 1400, width: 500, height: 1320, x: 100, y: 80 });
+    vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    window.dispatchEvent(new Event('pointerup'));
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Anchor Y clamped to scroller.bottom - 56 = 494; page.top = -300 -> top = 794 (instead of 1408 - (-300) = 1708)
+    expect(el._popoverPos.top).toBe(494 - -300);
+  });
+
+  it('emits per-page normalized rects and renders highlights on every page of a multi-page PDF selection', async () => {
+    const pageTexts = {
+      1: ['Primeira página traz os fundamentos iniciais do caso analisado neste processo administrativo.'],
+      2: ['Segunda página continua a exposição técnica detalhada sobre os critérios de avaliação adotados.'],
+      3: ['Terceira página conclui o parecer jurídico com todas as recomendações finais da relatoria.'],
+    };
+
+    class MultiPageTextLayer {
+      constructor({ container }) {
+        this.container = container;
+      }
+      async render() {
+        const pageNum = Number(this.container.closest('.pdf-page')?.dataset.pageNumber || '1');
+        for (const line of pageTexts[pageNum] || []) {
+          const s = document.createElement('span');
+          s.textContent = line;
+          const topOffset = (pageNum - 1) * 820 + 100;
+          s.getBoundingClientRect = () => ({
+            left: 50,
+            top: topOffset,
+            width: 400,
+            height: 20,
+            right: 450,
+            bottom: topOffset + 20,
+            x: 50,
+            y: topOffset,
+          });
+          this.container.append(s);
+        }
+      }
+    }
+
+    const mockPdfjs = {
+      TextLayer: MultiPageTextLayer,
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 3,
+          getPage: async () => ({
+            getViewport: ({ scale }) => ({ width: 500 * scale, height: 800 * scale }),
+            render: () => ({ promise: Promise.resolve() }),
+            getTextContent: async () => ({ items: [] }),
+          }),
+        }),
+      }),
+    };
+
+    const blocks = [
+      { type: 'paragraph', page: 1, text: pageTexts[1][0] },
+      { type: 'paragraph', page: 2, text: 'Cabeçalho intercalado diferente apenas na página dois do PDF extraído.' },
+      { type: 'paragraph', page: 3, text: pageTexts[3][0] },
+    ];
+
+    const el = await mount({
+      pdfSource: new Uint8Array([1, 2, 3]),
+      pdfjs: mockPdfjs,
+      blocks,
+      pdfScale: 1,
+    });
+    await vi.waitFor(() => {
+      expect(el.shadowRoot.querySelectorAll('.textLayer span').length).toBeGreaterThanOrEqual(2);
+    });
+    // Render page 3 explicitly (as IntersectionObserver would when scrolled into view)
+    await el._renderPage(3);
+    await el.updateComplete;
+
+    const pageEls = el.shadowRoot.querySelectorAll('.pdf-page');
+    pageEls.forEach((pEl, idx) => {
+      const pTop = idx * 820;
+      pEl.getBoundingClientRect = () => ({
+        left: 0,
+        top: pTop,
+        width: 500,
+        height: 800,
+        right: 500,
+        bottom: pTop + 800,
+        x: 0,
+        y: pTop,
+      });
+    });
+
+    const p1Span = pageEls[0].querySelector('.textLayer span');
+    const p3Span = pageEls[2].querySelector('.textLayer span');
+    const range = document.createRange();
+    range.setStart(p1Span.firstChild, 0);
+    range.setEnd(p3Span.firstChild, p3Span.firstChild.data.length);
+    range.getClientRects = () => [
+      { left: 50, top: 100, width: 400, height: 20, right: 450, bottom: 120 },
+      { left: 50, top: 920, width: 400, height: 20, right: 450, bottom: 940 },
+      { left: 50, top: 1740, width: 400, height: 20, right: 450, bottom: 1760 },
+    ];
+    vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    let emitted = null;
+    el.addEventListener('fzl-reader-selection', (e) => {
+      emitted = e.detail;
+    });
+
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.waitFor(() => {
+      expect(emitted).not.toBeNull();
+    });
+
+    expect(emitted.page).toBe(1);
+    expect(emitted.endPage).toBe(3);
+    // Boundary anchoring recovers the true start/end across page 1..3 despite page 2 text divergence
+    expect(emitted.start).toBe(0);
+    expect(emitted.end).toBe(el.plainText.length);
+    expect(emitted.blockIndex).toBe(0);
+    expect(emitted.endBlockIndex).toBe(2);
+
+    // Every rect is normalized to [0..1] relative to its own page and tagged with its page
+    expect(emitted.rects).toEqual([
+      { left: 0.1, top: 100 / 800, width: 0.8, height: 20 / 800, page: 1 },
+      { left: 0.1, top: 100 / 800, width: 0.8, height: 20 / 800, page: 2 },
+      { left: 0.1, top: 100 / 800, width: 0.8, height: 20 / 800, page: 3 },
+    ]);
+
+    // Saving as annotation renders highlight boxes on page 1, page 2, and page 3
+    el.annotations = [
+      {
+        id: 'multi-1',
+        start: emitted.start,
+        end: emitted.end,
+        page: emitted.page,
+        rects: emitted.rects,
+      },
+    ];
+    await el.updateComplete;
+
+    expect(pageEls[0].querySelectorAll('.pdf-highlight').length).toBe(1);
+    expect(pageEls[1].querySelectorAll('.pdf-highlight').length).toBe(1);
+    expect(pageEls[2].querySelectorAll('.pdf-highlight').length).toBe(1);
+  });
+});
+
+
 
 

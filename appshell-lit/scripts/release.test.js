@@ -109,4 +109,60 @@ describe('appshell-release CLI integration', () => {
     expect(majorRes.nextVersion).toBe('1.0.0')
     expect(git('tag', '-l').trim().split('\n')).toEqual(['v0.2.0', 'v1.0.0'])
   })
+
+  it('creates versioned branches, updates workspace lockfile entries, avoids duplicate CHANGELOG headers, and writes notes file', () => {
+    const { dir, git } = makeTempGitRepo('0.1.0')
+    writeFileSync(
+      join(dir, 'package.json'),
+      `${JSON.stringify({ name: 'sample-monorepo', version: '0.1.0', workspaces: ['apps/*'] }, null, 2)}\n`,
+      'utf-8',
+    )
+    execFileSync('mkdir', ['-p', join(dir, 'apps/web')])
+    writeFileSync(
+      join(dir, 'apps/web/package.json'),
+      `${JSON.stringify({ name: '@sample/web', version: '0.1.0' }, null, 2)}\n`,
+      'utf-8',
+    )
+    writeFileSync(
+      join(dir, 'package-lock.json'),
+      `${JSON.stringify(
+        {
+          name: 'sample-monorepo',
+          version: '0.1.0',
+          packages: {
+            '': { version: '0.1.0' },
+            'apps/web': { version: '0.1.0' },
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      'utf-8',
+    )
+    writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\nAll notable changes to this project will be documented in this file.\n', 'utf-8')
+    git('add', '.')
+    git('commit', '-m', 'chore: add workspace and changelog')
+
+    const notesPath = join(dir, 'tmp/notes.md')
+    const out = runRelease([
+      'minor',
+      '--sync-workspaces',
+      '--version-branch',
+      '--notes-file',
+      notesPath,
+      '--cwd',
+      dir,
+    ])
+
+    expect(out.nextVersion).toBe('0.2.0')
+    expect(out.versionBranch).toBe('release-0.2.0')
+    expect(git('rev-parse', 'release-0.2.0').trim()).toBe(git('rev-parse', 'main').trim())
+    expect(git('rev-parse', 'release').trim()).toBe(git('rev-parse', 'main').trim())
+    expect(JSON.parse(readFileSync(join(dir, 'apps/web/package.json'), 'utf-8')).version).toBe('0.2.0')
+    expect(JSON.parse(readFileSync(join(dir, 'package-lock.json'), 'utf-8')).packages['apps/web'].version).toBe('0.2.0')
+
+    const changelog = readFileSync(join(dir, 'CHANGELOG.md'), 'utf-8')
+    expect(changelog.match(/^# Changelog$/gm)?.length).toBe(1)
+    expect(readFileSync(notesPath, 'utf-8')).toContain('## v0.2.0')
+  })
 })

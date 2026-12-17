@@ -6,22 +6,26 @@
  *   appshell-release <patch|minor|major|vX.Y.Z> [options]
  *
  * Options:
- *   --dry-run           Preview the next version and git operations without writing
- *   --push              Push source branch, release branch, and tag to remote
- *   --no-tag            Skip creating the annotated vX.Y.Z git tag
- *   --no-branch         Skip updating the stable release branch
- *   --no-changelog      Skip updating CHANGELOG.md
- *   --sync-workspaces   Also bump version across npm workspace package.json files
- *   --allow-dirty       Allow running with uncommitted local changes
- *   --branch <name>     Stable release branch name (default: release)
- *   --source <name>     Source development branch (default: current branch)
- *   --remote <name>     Git remote name (default: origin)
- *   --cwd <dir>         Target repository directory (default: process.cwd())
- *   --help, -h          Show this help message
+ *   --dry-run                    Preview the next version and git operations without writing
+ *   --push                       Push source branch, release branches, and tag to remote
+ *   --no-tag                     Skip creating the annotated vX.Y.Z git tag
+ *   --no-branch                  Skip updating the rolling release branch
+ *   --version-branch             Also create/update a versioned branch (e.g. release-0.2.0)
+ *   --version-branch-prefix <p>  Prefix for the versioned branch (default: release-)
+ *   --no-changelog               Skip updating CHANGELOG.md
+ *   --notes-file <path>          Write generated release notes markdown to a file
+ *   --sync-workspaces            Also bump version across npm workspace package.json files
+ *   --github-output              Write resolved metadata to $GITHUB_OUTPUT (when set)
+ *   --allow-dirty                Allow running with uncommitted local changes
+ *   --branch <name>              Rolling stable release branch name (default: release)
+ *   --source <name>              Source development branch (default: current branch)
+ *   --remote <name>              Git remote name (default: origin)
+ *   --cwd <dir>                  Target repository directory (default: process.cwd())
+ *   --help, -h                   Show this help message
  */
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -138,7 +142,12 @@ export function buildChangelogSection({ version, dateIso, commits = [] }) {
 }
 
 function runGit(cwd, args) {
-  return execFileSync('git', args, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  } catch (err) {
+    const stderr = err?.stderr?.toString?.().trim()
+    throw new Error(stderr ? `git ${args[0]} failed: ${stderr}` : err.message)
+  }
 }
 
 function parseCliArgs(argv) {
@@ -148,8 +157,12 @@ function parseCliArgs(argv) {
     push: false,
     createTag: true,
     updateBranch: true,
+    createVersionBranch: false,
+    versionBranchPrefix: 'release-',
     updateChangelog: true,
+    notesFile: '',
     syncWorkspaces: false,
+    githubOutput: false,
     allowDirty: false,
     allowSame: false,
     releaseBranch: 'release',
@@ -167,8 +180,15 @@ function parseCliArgs(argv) {
     else if (arg === '--no-push') opts.push = false
     else if (arg === '--no-tag') opts.createTag = false
     else if (arg === '--no-branch') opts.updateBranch = false
+    else if (arg === '--version-branch') opts.createVersionBranch = true
+    else if (arg === '--no-version-branch') opts.createVersionBranch = false
+    else if (arg === '--version-branch-prefix' && argv[i + 1]) {
+      opts.versionBranchPrefix = argv[++i]
+    }
     else if (arg === '--no-changelog') opts.updateChangelog = false
+    else if (arg === '--notes-file' && argv[i + 1]) opts.notesFile = resolve(argv[++i])
     else if (arg === '--sync-workspaces') opts.syncWorkspaces = true
+    else if (arg === '--github-output') opts.githubOutput = true
     else if (arg === '--allow-dirty') opts.allowDirty = true
     else if (arg === '--allow-same') opts.allowSame = true
     else if (arg === '--branch' && argv[i + 1]) opts.releaseBranch = argv[++i]
@@ -201,12 +221,19 @@ function resolveWorkspacePackageFiles(cwd, rootPkg) {
   return files
 }
 
-function writeJsonVersion(filePath, nextVersion, { isLockfile = false } = {}) {
+function writeJsonVersion(filePath, nextVersion, { isLockfile = false, workspaceDirs = [] } = {}) {
   const content = readFileSync(filePath, 'utf-8')
   const json = JSON.parse(content)
   json.version = nextVersion
-  if (isLockfile && json.packages && json.packages['']) {
-    json.packages[''].version = nextVersion
+  if (isLockfile && json.packages) {
+    if (json.packages['']) {
+      json.packages[''].version = nextVersion
+    }
+    for (const dir of workspaceDirs) {
+      if (json.packages[dir]) {
+        json.packages[dir].version = nextVersion
+      }
+    }
   }
   writeFileSync(filePath, `${JSON.stringify(json, null, 2)}\n`, 'utf-8')
 }
@@ -219,10 +246,24 @@ function prependChangelogFile(cwd, section) {
     return changelogPath
   }
   const existing = readFileSync(changelogPath, 'utf-8')
-  const stripped = existing.replace(/^# Changelog[\s\S]*?\n(?=## |\Z)/, '')
+  const stripped = existing.replace(/^# Changelog[\s\S]*?(?=\n## |$)/, '')
   const body = stripped.trimStart()
   writeFileSync(changelogPath, `${header}${section}${body ? `\n${body}` : ''}`, 'utf-8')
   return changelogPath
+}
+
+function writeGithubOutput(result) {
+  const outputPath = process.env.GITHUB_OUTPUT
+  if (!outputPath) return
+  const lines = [
+    `version=${result.nextVersion}`,
+    `base_version=${result.baseVersion}`,
+    `tag=${result.tagName}`,
+    `source_branch=${result.sourceBranch}`,
+    `release_branch=${result.updateBranch === false ? '' : result.releaseBranch}`,
+    `version_branch=${result.versionBranch || ''}`,
+  ]
+  appendFileSync(outputPath, `${lines.join('\n')}\n`, 'utf-8')
 }
 
 function getCommitsSinceTag(cwd, latestTag) {
@@ -284,24 +325,42 @@ export function runRelease(argv = []) {
   const filesToTouch = [pkgPath]
   const lockPath = join(cwd, 'package-lock.json')
   if (existsSync(lockPath)) filesToTouch.push(lockPath)
+  const cleanCwd = cwd.endsWith('/') ? cwd : `${cwd}/`
   const wsFiles = opts.syncWorkspaces ? resolveWorkspacePackageFiles(cwd, rootPkg) : []
+  const wsDirs = wsFiles.map((f) => {
+    const rel = f.startsWith(cleanCwd) ? f.slice(cleanCwd.length) : f
+    return rel.replace(/\/package\.json$/, '').replace(/^package\.json$/, '')
+  }).filter(Boolean)
   filesToTouch.push(...wsFiles)
   if (opts.updateChangelog) filesToTouch.push(join(cwd, 'CHANGELOG.md'))
 
+  const versionBranch = opts.createVersionBranch
+    ? `${opts.versionBranchPrefix}${resolution.nextVersion}`
+    : null
+
+  if (opts.notesFile) {
+    mkdirSync(dirname(opts.notesFile), { recursive: true })
+    writeFileSync(opts.notesFile, changelogSection, 'utf-8')
+  }
+
   if (opts.dryRun) {
-    return {
+    const dryResult = {
       ...resolution,
       dryRun: true,
       sourceBranch,
+      updateBranch: opts.updateBranch,
       releaseBranch: opts.releaseBranch,
+      versionBranch,
       commitsCount: commits.length,
       files: filesToTouch,
       changelogPreview: changelogSection,
     }
+    if (opts.githubOutput) writeGithubOutput(dryResult)
+    return dryResult
   }
 
   writeJsonVersion(pkgPath, resolution.nextVersion)
-  if (existsSync(lockPath)) writeJsonVersion(lockPath, resolution.nextVersion, { isLockfile: true })
+  if (existsSync(lockPath)) writeJsonVersion(lockPath, resolution.nextVersion, { isLockfile: true, workspaceDirs: wsDirs })
   for (const wsFile of wsFiles) {
     writeJsonVersion(wsFile, resolution.nextVersion)
   }
@@ -309,19 +368,16 @@ export function runRelease(argv = []) {
     prependChangelogFile(cwd, changelogSection)
   }
 
-  const relFiles = filesToTouch.map((f) => {
-    const cleanCwd = cwd.endsWith('/') ? cwd : `${cwd}/`
-    return f.startsWith(cleanCwd) ? f.slice(cleanCwd.length) : f
-  })
+  const relFiles = filesToTouch.map((f) => (f.startsWith(cleanCwd) ? f.slice(cleanCwd.length) : f))
   runGit(cwd, ['add', ...relFiles])
   runGit(cwd, ['commit', '-m', `chore(release): ${resolution.tagName}`])
 
-  if (opts.updateBranch) {
-    if (opts.releaseBranch === sourceBranch) {
-      /* already on target branch */
-    } else {
-      runGit(cwd, ['branch', '-f', opts.releaseBranch, 'HEAD'])
-    }
+  if (opts.updateBranch && opts.releaseBranch && opts.releaseBranch !== sourceBranch) {
+    runGit(cwd, ['branch', '-f', opts.releaseBranch, 'HEAD'])
+  }
+
+  if (versionBranch && versionBranch !== sourceBranch) {
+    runGit(cwd, ['branch', '-f', versionBranch, 'HEAD'])
   }
 
   if (opts.createTag) {
@@ -329,21 +385,26 @@ export function runRelease(argv = []) {
   }
 
   if (opts.push) {
-    const refs = [sourceBranch]
-    if (opts.updateBranch && opts.releaseBranch !== sourceBranch) refs.push(opts.releaseBranch)
-    if (opts.createTag) refs.push(`refs/tags/${resolution.tagName}`)
+    const refs = new Set([sourceBranch])
+    if (opts.updateBranch && opts.releaseBranch) refs.add(opts.releaseBranch)
+    if (versionBranch) refs.add(versionBranch)
+    if (opts.createTag) refs.add(`refs/tags/${resolution.tagName}`)
     runGit(cwd, ['push', opts.remote, ...refs])
   }
 
-  return {
+  const result = {
     ...resolution,
     dryRun: false,
     pushed: opts.push,
     sourceBranch,
+    updateBranch: opts.updateBranch,
     releaseBranch: opts.releaseBranch,
+    versionBranch,
     commitsCount: commits.length,
     files: relFiles,
   }
+  if (opts.githubOutput) writeGithubOutput(result)
+  return result
 }
 
 function isExecutedDirectly() {

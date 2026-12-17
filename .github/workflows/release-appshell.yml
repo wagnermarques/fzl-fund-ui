@@ -4,18 +4,38 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: 'Incremento semântico da versão'
+        description: 'Incremento semântico da versão (minor, major ou patch)'
         required: true
         default: 'minor'
         type: choice
         options:
-          - 'patch'
           - 'minor'
           - 'major'
+          - 'patch'
+      custom_version:
+        description: 'Opcional: versão explícita (ex.: v1.2.0) que sobrescreve o campo acima'
+        required: false
+        default: ''
+        type: string
+      create_version_branch:
+        description: 'Criar branch dedicada da versão (ex.: release-0.2.0)'
+        required: true
+        default: true
+        type: boolean
+      create_github_release:
+        description: 'Publicar GitHub Release automática com changelog'
+        required: true
+        default: true
+        type: boolean
       sync_workspaces:
         description: 'Sincronizar versão nos workspaces de fzl-fund-ui'
         required: true
         default: true
+        type: boolean
+      dry_run:
+        description: 'Simular sem gravar commit, branch, tag ou release'
+        required: true
+        default: false
         type: boolean
 
 permissions:
@@ -23,40 +43,17 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build & Test appshell
-        run: |
-          npm run build:tokens
-          npm run build:es6
-          npm run build:lit
-          npm run build:angular
-          npm test --workspace=fzl-fund-appshell--lit
-
-      - name: Configure git identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Create semantic release and push
-        run: |
-          EXTRA_ARGS=""
-          if [ "${{ inputs.sync_workspaces }}" = "true" ]; then
-            EXTRA_ARGS="--sync-workspaces"
-          fi
-          node appshell-lit/scripts/release.mjs "${{ inputs.bump }}" $EXTRA_ARGS --push
+    uses: ./.github/workflows/reusable-release.yml
+    with:
+      bump: ${{ inputs.custom_version != '' && inputs.custom_version || inputs.bump }}
+      source_branch: main
+      release_branch: release
+      create_release_branch: true
+      create_version_branch: ${{ inputs.create_version_branch }}
+      version_branch_prefix: 'release-'
+      create_github_release: ${{ inputs.create_github_release }}
+      sync_workspaces: ${{ inputs.sync_workspaces }}
+      dry_run: ${{ inputs.dry_run }}
+      install_command: 'npm ci'
+      build_command: 'npm run build:tokens && npm run build:es6 && npm run build:lit && npm run build:angular'
+      test_command: 'npm test --workspace=fzl-fund-appshell--lit'

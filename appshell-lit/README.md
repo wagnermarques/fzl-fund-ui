@@ -66,7 +66,43 @@ npx appshell-release minor --push
 npx appshell-release major --push
 ```
 
-No próprio monorepo `fzl-fund-ui`, também é possível usar `npm run release -- minor --sync-workspaces --push` ou acionar o workflow [`release-appshell.yml`](../.github/workflows/release-appshell.yml) no GitHub Actions.
+No próprio monorepo `fzl-fund-ui`, também é possível usar `npm run release -- minor --sync-workspaces --version-branch --push` ou acionar o workflow [`release-appshell.yml`](../.github/workflows/release-appshell.yml) no GitHub Actions.
+
+#### Uso do Pipeline Reutilizável em Outras Aplicações
+
+Qualquer repositório consumidor do AppShell pode reutilizar exatamente o mesmo fluxo de SemVer + criação de branch (`release` e `release-X.Y.Z`) + **GitHub Release** adicionando `.github/workflows/release.yml`:
+
+```yaml
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Incremento semântico da versão'
+        required: true
+        default: 'minor'
+        type: choice
+        options:
+          - minor
+          - major
+          - patch
+      dry_run:
+        description: 'Simular sem publicar'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: wagnermarques/fzl-fund-ui/.github/workflows/reusable-release.yml@main
+    with:
+      bump: ${{ inputs.bump }}
+      dry_run: ${{ inputs.dry_run }}
+```
 
 ---
 

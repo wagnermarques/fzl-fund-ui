@@ -35,6 +35,8 @@ on:
     branches:
       - main
       - release
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       target_ref:
@@ -90,6 +92,7 @@ jobs:
       # pelo appshell (ver src/app-config.js); defina-as em Settings -> Secrets and variables -> Actions -> Variables.
       - name: Build appshell (PWA estático)
         env:
+          APPSHELL_RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           VITE_APPSHELL_TITLE: ${{ vars.VITE_APPSHELL_TITLE }}
           VITE_APPSHELL_BACKENDS_API_URL: ${{ vars.VITE_APPSHELL_BACKENDS_API_URL }}
           VITE_APPSHELL_ANALYTICS_ID: ${{ vars.VITE_APPSHELL_ANALYTICS_ID }}

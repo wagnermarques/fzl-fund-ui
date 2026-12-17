@@ -51,21 +51,22 @@ gitGraph
 * **`main`**: Branch de desenvolvimento contínuo. Commits e PRs são integrados aqui. A cada push, o GitHub Actions executa os testes e publica uma versão de preview no ar.
 * **`release`**: Branch estável que representa rigorosamente o estado homologado em produção.
 
-### Como Lançar uma Nova Release
+### Como Lançar uma Nova Release (Automação SemVer)
 
-Quando a `main` estiver validada e pronta para corte de versão:
+O pacote `fzl-fund-appshell--lit` inclui o CLI `appshell-release` (`appshell-lit/scripts/release.mjs`), que calcula automaticamente a próxima versão semântica (`patch`, `minor` ou `major`) a partir de `package.json` e das tags `v*` existentes, atualiza `package.json` / `package-lock.json` / `CHANGELOG.md`, cria o commit `chore(release): vX.Y.Z`, avança a branch `release` e cria a tag anotada `vX.Y.Z`:
 
 ```bash
-# 1. Mude para a branch de release e faça o fast-forward da main
-git checkout release
-git merge main --ff-only
+# Pré-visualizar próximo incremento (patch | minor | major)
+npx appshell-release minor --dry-run
 
-# 2. Crie a tag semântica imutável
-git tag v1.1.0
+# Criar próxima minor release, atualizar branch release + tag e enviar ao GitHub
+npx appshell-release minor --push
 
-# 3. Envie a branch e as tags para o GitHub (dispara deploy da release)
-git push origin release --tags
+# Criar próxima major release (ex.: v1.0.0)
+npx appshell-release major --push
 ```
+
+No próprio monorepo `fzl-fund-ui`, também é possível usar `npm run release -- minor --sync-workspaces --push` ou acionar o workflow [`release-appshell.yml`](../.github/workflows/release-appshell.yml) no GitHub Actions.
 
 ---
 

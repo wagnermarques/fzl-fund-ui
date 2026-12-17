@@ -26,6 +26,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev:appshell": "npm run dev --workspace=fzl-fund-appshell--lit",
     "build:appshell": "npm run build:tokens && npm run build:es6 && npm run build:lit && npm run build:angular && npm run build --workspace=fzl-fund-appshell--lit",
+    "release": "node appshell-lit/scripts/release.mjs",
     "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {

@@ -1,0 +1,62 @@
+name: Release appshell (SemVer)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Incremento semântico da versão'
+        required: true
+        default: 'minor'
+        type: choice
+        options:
+          - 'patch'
+          - 'minor'
+          - 'major'
+      sync_workspaces:
+        description: 'Sincronizar versão nos workspaces de fzl-fund-ui'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build & Test appshell
+        run: |
+          npm run build:tokens
+          npm run build:es6
+          npm run build:lit
+          npm run build:angular
+          npm test --workspace=fzl-fund-appshell--lit
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create semantic release and push
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ inputs.sync_workspaces }}" = "true" ]; then
+            EXTRA_ARGS="--sync-workspaces"
+          fi
+          node appshell-lit/scripts/release.mjs "${{ inputs.bump }}" $EXTRA_ARGS --push

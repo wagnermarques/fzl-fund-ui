@@ -18,6 +18,7 @@
   },
   "bin": {
     "appshell-generate-icons": "./scripts/generate-icons.mjs",
+    "appshell-release": "./scripts/release.mjs",
     "appshell-set-ga4-variable": "./scripts/set-ga4-variable.sh",
     "appshell-list-gh-variables": "./scripts/githubactions-env-var--list-variables.sh",
     "appshell-set-gh-variables": "./scripts/set-github-variables.sh",

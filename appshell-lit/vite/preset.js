@@ -71,7 +71,9 @@ function pushServiceWorkerPlugin() {
 export function appshellConfig(appshell = {}) {
   const { base, manifest = {}, storagePrefix, includeAssets = ['favicon.svg'], workbox = {}, accessibility, title } = appshell
   const a11y = resolveAccessibility(accessibility)
-  const { name, version } = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8'))
+  const { name, version: pkgVersion } = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8'))
+  const envRelease = (process.env.APPSHELL_RELEASE_VERSION || process.env.VITE_APPSHELL_VERSION || '').replace(/^v/i, '').trim()
+  const version = envRelease || pkgVersion
 
   return {
     base,

@@ -1386,7 +1386,7 @@ describe('big selections in text (legislacao) and PDF modes', () => {
 });
 
 describe('<fzl-document-reader> confirm-discard-selection', () => {
-  it('asks user before discarding selection on outside click and keeps selection when user cancels', async () => {
+  it('opens a modal widget instead of window.confirm and keeps visible pending highlight on continue', async () => {
     const el = await mount({ text: 'Primeiro parágrafo selecionado para análise qualitativa.' });
     el.confirmDiscardSelection = true;
     await el.updateComplete;
@@ -1403,38 +1403,192 @@ describe('<fzl-document-reader> confirm-discard-selection', () => {
     });
 
     let cleared = 0;
+    let continued = 0;
     el.addEventListener('fzl-reader-selection-clear', () => {
       cleared += 1;
     });
+    el.addEventListener('fzl-reader-selection-continue', () => {
+      continued += 1;
+    });
 
     const prevConfirm = window.confirm;
-    const confirmMock = vi.fn().mockReturnValue(false);
+    const confirmMock = vi.fn();
     window.confirm = confirmMock;
     try {
-      rangeSpy.mockReturnValue(null);
+      // Simulate focus resting on host (.scroller inside shadow DOM) when selection collapses
+      const prevActive = Object.getOwnPropertyDescriptor(document, 'activeElement');
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => el });
+      try {
+        rangeSpy.mockReturnValue(null);
+        document.dispatchEvent(new Event('selectionchange'));
+        await new Promise((r) => setTimeout(r, 180));
+        await el.updateComplete;
+      } finally {
+        if (prevActive) Object.defineProperty(document, 'activeElement', prevActive);
+        else delete document.activeElement;
+      }
 
-      document.dispatchEvent(new Event('selectionchange'));
-      await new Promise((r) => setTimeout(r, 180));
+      expect(confirmMock).not.toHaveBeenCalled();
+      expect(el.discardModalOpen).toBe(true);
+      const modal = el.shadowRoot.querySelector('.selection-modal');
+      expect(modal).not.toBeNull();
+      expect(modal.querySelector('.selection-modal-quote').textContent).toContain('Primeiro parágrafo');
+      expect(el.shadowRoot.querySelector('mark.ann.pending')?.textContent).toBe('Primeiro parágrafo');
 
-      expect(confirmMock).toHaveBeenCalledTimes(1);
+      // Continue selecting keeps selection active & visibly highlighted and does not re-open modal
+      modal.querySelector('[data-action="continue"]').click();
+      await vi.waitFor(() => {
+        expect(el.discardModalOpen).toBe(false);
+      });
+      await new Promise((r) => setTimeout(r, 200));
+      await el.updateComplete;
+
+      expect(el.discardModalOpen).toBe(false);
       expect(el.selection).not.toBeNull();
       expect(el.selection.start).toBe(0);
       expect(el.selection.end).toBe(18);
+      expect(continued).toBe(1);
       expect(cleared).toBe(0);
+      expect(el.shadowRoot.querySelector('mark.ann.pending')?.textContent).toBe('Primeiro parágrafo');
 
-      confirmMock.mockReturnValue(true);
+      // Another selectionchange outside re-opens the modal; discard clears everything
       document.dispatchEvent(new Event('selectionchange'));
       await new Promise((r) => setTimeout(r, 180));
+      await el.updateComplete;
 
-      expect(confirmMock).toHaveBeenCalledTimes(2);
+      expect(el.discardModalOpen).toBe(true);
+      el.shadowRoot.querySelector('[data-action="discard"]').click();
+      await el.updateComplete;
+
+      expect(confirmMock).not.toHaveBeenCalled();
+      expect(el.discardModalOpen).toBe(false);
       expect(el.selection).toBeNull();
+      expect(el.shadowRoot.querySelector('mark.ann.pending')).toBeNull();
       expect(cleared).toBe(1);
     } finally {
       window.confirm = prevConfirm;
     }
   });
 
-  it('allows host to prevent discard prompt via cancelable fzl-reader-selection-discard-request', async () => {
+  it('lets the user provide and save a label directly from the selection modal', async () => {
+    const el = await mount({ text: 'Primeiro parágrafo selecionado para análise qualitativa.' });
+    el.confirmDiscardSelection = true;
+    await el.updateComplete;
+
+    const startNode = textNodeOf(el.shadowRoot.querySelector('.blk'));
+    const range = document.createRange();
+    range.setStart(startNode, 0);
+    range.setEnd(startNode, 18);
+    const rangeSpy = vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.waitFor(() => {
+      expect(el.selection).not.toBeNull();
+    });
+
+    const labelInputs = [];
+    let savedDetail = null;
+    el.addEventListener('fzl-reader-selection-label-input', (e) => labelInputs.push(e.detail.label));
+    el.addEventListener('fzl-reader-selection-save', (e) => {
+      savedDetail = e.detail;
+    });
+
+    rangeSpy.mockReturnValue(null);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((r) => setTimeout(r, 180));
+    await el.updateComplete;
+
+    const input = el.shadowRoot.querySelector('[data-role="selection-label-input"]');
+    const saveBtn = el.shadowRoot.querySelector('[data-action="save"]');
+    expect(saveBtn.disabled).toBe(true);
+
+    input.value = 'Categoria emergente';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+
+    expect(labelInputs).toEqual(['Categoria emergente']);
+    expect(saveBtn.disabled).toBe(false);
+
+    saveBtn.click();
+    await el.updateComplete;
+
+    expect(savedDetail).not.toBeNull();
+    expect(savedDetail.label).toBe('Categoria emergente');
+    expect(savedDetail.title).toBe('Categoria emergente');
+    expect(savedDetail.selection).toMatchObject({ start: 0, end: 18 });
+    expect(el.discardModalOpen).toBe(false);
+    expect(el.selection).toBeNull();
+    expect(el.shadowRoot.querySelector('mark.ann.pending')).toBeNull();
+  });
+
+  it('keeps PDF pending highlight visible when continuing from the selection modal', async () => {
+    class MockTextLayer {
+      constructor({ container }) {
+        this.container = container;
+      }
+      async render() {
+        const s1 = document.createElement('span');
+        s1.textContent = 'Trecho em PDF';
+        this.container.append(s1);
+      }
+    }
+    const mockPdfjs = {
+      TextLayer: MockTextLayer,
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: async () => ({
+            getViewport: ({ scale }) => ({ width: 500 * scale, height: 800 * scale }),
+            render: () => ({ promise: Promise.resolve() }),
+            getTextContent: async () => ({ items: [] }),
+          }),
+        }),
+      }),
+    };
+
+    const el = await mount({
+      pdfSource: new Uint8Array([1, 2, 3]),
+      pdfjs: mockPdfjs,
+      pdfScale: 1,
+      confirmDiscardSelection: true,
+    });
+    await vi.waitFor(() => {
+      expect(el.shadowRoot.querySelectorAll('.textLayer span').length).toBe(1);
+    });
+
+    const pageEl = el.shadowRoot.querySelector('.pdf-page');
+    pageEl.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 800, right: 500, bottom: 800, x: 0, y: 0 });
+    const span = pageEl.querySelector('.textLayer span');
+    const range = document.createRange();
+    range.setStart(span.firstChild, 0);
+    range.setEnd(span.firstChild, span.firstChild.data.length);
+    range.getClientRects = () => [{ left: 50, top: 80, width: 200, height: 20, right: 250, bottom: 100 }];
+    const rangeSpy = vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.waitFor(() => {
+      expect(el.selection).not.toBeNull();
+    });
+
+    rangeSpy.mockReturnValue(null);
+    document.dispatchEvent(new Event('selectionchange'));
+    await new Promise((r) => setTimeout(r, 180));
+    await el.updateComplete;
+
+    expect(el.discardModalOpen).toBe(true);
+    expect(pageEl.querySelectorAll('.pdf-highlight.pending').length).toBe(1);
+
+    el.shadowRoot.querySelector('[data-action="continue"]').click();
+    await vi.waitFor(() => {
+      expect(el.discardModalOpen).toBe(false);
+    });
+    await el.updateComplete;
+
+    expect(el.selection).not.toBeNull();
+    expect(pageEl.querySelectorAll('.pdf-highlight.pending').length).toBe(1);
+  });
+
+  it('allows host to prevent discard modal via cancelable fzl-reader-selection-discard-request', async () => {
     const el = await mount({ text: 'Trecho protegido por barra de seleção externa.' });
     el.confirmDiscardSelection = true;
     await el.updateComplete;
@@ -1461,9 +1615,12 @@ describe('<fzl-document-reader> confirm-discard-selection', () => {
 
       document.dispatchEvent(new Event('selectionchange'));
       await new Promise((r) => setTimeout(r, 180));
+      await el.updateComplete;
 
       expect(confirmMock).not.toHaveBeenCalled();
+      expect(el.discardModalOpen).toBe(false);
       expect(el.selection).not.toBeNull();
+      expect(el.shadowRoot.querySelector('mark.ann.pending')?.textContent).toBe('Trecho protegid');
     } finally {
       window.confirm = prevConfirm;
     }

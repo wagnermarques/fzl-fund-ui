@@ -77,6 +77,17 @@ export interface FzlReaderSelectionDetail {
   rects?: FzlPdfRect[];
 }
 
+export interface FzlReaderSelectionSaveDetail {
+  selection: FzlReaderSelectionDetail;
+  label: string;
+  /** Alias for `label` matching quotation/annotation `title`. */
+  title: string;
+}
+
+export interface FzlReaderSelectionLabelInputDetail {
+  label: string;
+}
+
 export interface FzlReaderAnnotationClickDetail {
   /** The most specific (shortest) annotation under the pointer. */
   id: string;
@@ -654,6 +665,13 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         opacity: 0.9;
         outline: 2px solid var(--_fzl-color-primary, #006a6a);
       }
+      .pdf-highlight.pending {
+        pointer-events: none;
+        cursor: text;
+        background: color-mix(in srgb, var(--fzl-reader-pending, #3b82f6) 24%, transparent);
+        outline: 1.5px dashed var(--fzl-reader-pending, #3b82f6);
+        outline-offset: 1px;
+      }
       .pdf-highlight.flash {
         animation: fzl-pdf-flash 1.2s ease-out;
       }
@@ -663,6 +681,191 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         }
         100% {
           outline: 0 solid transparent;
+        }
+      }
+
+      /* Selection Guard Modal */
+      .selection-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(15, 23, 42, 0.52);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        font-family: var(--_fzl-font-family, system-ui, -apple-system, sans-serif);
+        box-sizing: border-box;
+      }
+      .selection-modal {
+        width: min(520px, 100%);
+        max-height: calc(100vh - 32px);
+        overflow: auto;
+        background: var(--_fzl-color-surface, #ffffff);
+        color: var(--_fzl-color-text, #0f172a);
+        border: 1px solid var(--_fzl-color-border, #e2e8f0);
+        border-radius: 16px;
+        box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28), 0 4px 16px rgba(15, 23, 42, 0.14);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        box-sizing: border-box;
+      }
+      .selection-modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .selection-modal-title {
+        margin: 0;
+        font-size: 1.08rem;
+        font-weight: 600;
+        line-height: 1.35;
+        color: var(--_fzl-color-text, #0f172a);
+      }
+      .selection-modal-close {
+        flex: 0 0 auto;
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--_fzl-color-text-muted, #64748b);
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 1.35rem;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .selection-modal-close:hover {
+        background: var(--_fzl-color-surface-muted, #f1f5f9);
+        color: var(--_fzl-color-text, #0f172a);
+      }
+      .selection-modal-desc {
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.45;
+        color: var(--_fzl-color-text-muted, #475569);
+      }
+      .selection-modal-quote {
+        margin: 0;
+        padding: 10px 12px;
+        border-left: 3px solid var(--fzl-reader-pending, #3b82f6);
+        background: color-mix(in srgb, var(--fzl-reader-pending, #3b82f6) 8%, var(--_fzl-color-surface-muted, #f8fafc));
+        border-radius: 0 8px 8px 0;
+        font-family: var(--fzl-reader-font-family, Georgia, 'Times New Roman', serif);
+        font-size: 0.9rem;
+        line-height: 1.5;
+        color: var(--_fzl-color-text, #1e293b);
+        max-height: 112px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .selection-modal-page {
+        display: inline-block;
+        margin-top: 6px;
+        font-family: var(--_fzl-font-family, system-ui, -apple-system, sans-serif);
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--_fzl-color-text-muted, #64748b);
+      }
+      .selection-modal-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .selection-modal-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .selection-modal-field-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--_fzl-color-text, #1e293b);
+      }
+      .selection-modal-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--_fzl-color-border, #cbd5e1);
+        background: var(--_fzl-color-surface, #ffffff);
+        color: var(--_fzl-color-text, #0f172a);
+        font-family: inherit;
+        font-size: 0.95rem;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .selection-modal-input:focus {
+        border-color: var(--_fzl-color-primary, #006a6a);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--_fzl-color-primary, #006a6a) 20%, transparent);
+      }
+      .selection-modal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 4px;
+      }
+      .selection-modal-btn {
+        appearance: none;
+        border: 1px solid var(--_fzl-color-border, #cbd5e1);
+        border-radius: 8px;
+        padding: 9px 14px;
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        line-height: 1.2;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      }
+      .selection-modal-btn:focus-visible {
+        outline: 2px solid var(--_fzl-color-primary, #006a6a);
+        outline-offset: 2px;
+      }
+      .selection-modal-btn.primary {
+        background: var(--_fzl-color-primary, #006a6a);
+        border-color: var(--_fzl-color-primary, #006a6a);
+        color: #ffffff;
+      }
+      .selection-modal-btn.primary:hover:not(:disabled) {
+        filter: brightness(1.06);
+      }
+      .selection-modal-btn.primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .selection-modal-btn.secondary {
+        background: var(--_fzl-color-surface, #ffffff);
+        color: var(--_fzl-color-text, #0f172a);
+      }
+      .selection-modal-btn.secondary:hover {
+        background: var(--_fzl-color-surface-muted, #f1f5f9);
+      }
+      .selection-modal-btn.danger {
+        background: transparent;
+        border-color: color-mix(in srgb, #dc2626 45%, transparent);
+        color: #dc2626;
+        margin-right: auto;
+      }
+      .selection-modal-btn.danger:hover {
+        background: color-mix(in srgb, #dc2626 10%, transparent);
+      }
+      @media (max-width: 520px) {
+        .selection-modal-actions {
+          flex-direction: column-reverse;
+          align-items: stretch;
+        }
+        .selection-modal-btn.danger {
+          margin-right: 0;
         }
       }
     `,
@@ -710,15 +913,27 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   @property({ type: Boolean, attribute: 'no-selection' }) noSelection = false;
 
   /**
-   * When enabled, clicking outside the selection/popover asks the user to confirm
-   * before discarding the current selection (allowing them to cancel and continue).
+   * When enabled, clicking outside the selection/popover opens a modal widget
+   * asking whether to discard the selection, continue selecting text, or
+   * provide and save a label for the selection.
    */
   @property({ type: Boolean, attribute: 'confirm-discard-selection' }) confirmDiscardSelection = false;
 
-  /** Confirmation prompt shown when `confirm-discard-selection` is enabled. */
+  /** Title shown in the selection guard modal when `confirm-discard-selection` is enabled. */
+  @property({ type: String, attribute: 'discard-modal-title' })
+  discardModalTitle = 'O que deseja fazer com a seleção?';
+
+  /** Descriptive prompt shown in the selection guard modal. */
   @property({ type: String, attribute: 'discard-confirm-message' })
   discardConfirmMessage =
-    'Deseja descartar a seleção atual ou continuar?\n\nOK = Descartar seleção\nCancelar = Continuar com a seleção';
+    'Você pode informar e salvar um rótulo para o trecho selecionado, continuar selecionando o texto ou descartar a seleção.';
+
+  /** Placeholder for the label input inside the selection guard modal. */
+  @property({ type: String, attribute: 'selection-label-placeholder' })
+  selectionLabelPlaceholder = 'Informe um rótulo para a seleção…';
+
+  /** Optional label synced from the host to prefill the selection guard modal input. */
+  @property({ type: String, attribute: 'pending-label' }) pendingLabel = '';
 
   /** Expands selections to whole words (and updates the visible selection). */
   @property({ type: Boolean, attribute: 'snap-to-words' }) snapToWords = false;
@@ -753,6 +968,14 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   @state() private _selection: FzlReaderSelectionDetail | null = null;
   @state() private _popoverPos: { top: number; left: number } | null = null;
   @state() private _hasPopoverContent = false;
+  @state() private _discardModalOpen = false;
+  @state() private _discardModalLabel = '';
+  @state() private _selectionPinned = false;
+
+  /** Whether the selection guard modal widget is currently open. */
+  get discardModalOpen(): boolean {
+    return this._discardModalOpen;
+  }
 
   @state() private _fullscreenMode: FzlReaderFullscreenMode | null = null;
 
@@ -795,6 +1018,10 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   private _prevPdfRange: Range | null = null;
   private _isFirefox: boolean | null = null;
   private _confirmingDiscard = false;
+  private _restoringSelection = false;
+  private _lastValidPdfRange: Range | null = null;
+  private _pointerDownScrollTop = 0;
+  private _pointerDownScrollLeft = 0;
 
   /** Normalized blocks being rendered. */
   get resolvedBlocks(): readonly FzlReaderBlock[] {
@@ -890,7 +1117,17 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       this._normPlainCache = null;
       if (this._selection) this._setSelection(null);
     }
-    if (changed.has('annotations') || changed.has('pendingRange') || changed.has('blocks') || changed.has('text')) {
+    const ch = changed as Map<PropertyKey, unknown>;
+    if (
+      changed.has('annotations') ||
+      changed.has('pendingRange') ||
+      changed.has('blocks') ||
+      changed.has('text') ||
+      changed.has('viewMode') ||
+      ch.has('_selection') ||
+      ch.has('_discardModalOpen') ||
+      ch.has('_selectionPinned')
+    ) {
       const max = this._plainText.length;
       const list: (FzlReaderAnnotation & { pending?: boolean })[] = (
         Array.isArray(this.annotations) ? this.annotations : []
@@ -900,6 +1137,20 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       const pending = this.pendingRange;
       if (pending && Number.isFinite(pending.start) && Number.isFinite(pending.end)) {
         list.push({ id: '', pending: true, start: Math.max(0, pending.start), end: Math.min(max, pending.end) });
+      } else if (
+        (this._discardModalOpen || this._selectionPinned) &&
+        this.viewMode !== 'pdf' &&
+        this._selection &&
+        Number.isFinite(this._selection.start) &&
+        Number.isFinite(this._selection.end) &&
+        this._selection.end > this._selection.start
+      ) {
+        list.push({
+          id: '',
+          pending: true,
+          start: Math.max(0, this._selection.start),
+          end: Math.min(max, this._selection.end),
+        });
       }
       this._annotations = list.filter((a) => a.end > a.start);
     }
@@ -978,6 +1229,12 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   }
 
   private _onKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && this._discardModalOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      void this._handleContinueSelection();
+      return;
+    }
     if (event.key === 'Escape' && this.fullscreenMode === 'immersive') {
       event.preventDefault();
       this._setFullscreen(null);
@@ -1076,14 +1333,36 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     return this._selection;
   }
 
-  /** Removes the text selection (DOM and state) and hides the selection popover. */
+  /** Removes the text selection (DOM and state), closes the modal, and hides the selection popover. */
   clearSelection(): void {
-    try {
-      document.getSelection()?.removeAllRanges();
-    } catch {
-      /* ignore */
-    }
+    this._discardModalOpen = false;
+    this._discardModalLabel = '';
+    this._selectionPinned = false;
+    this._lastValidPdfRange = null;
+    this._clearDomSelection();
     this._setSelection(null);
+  }
+
+  /** Opens the selection action modal for the current selection. Returns `false` if there is no selection. */
+  openSelectionModal(initialLabel?: string): boolean {
+    if (!this._selection) return false;
+    this._discardModalLabel = initialLabel ?? this.pendingLabel ?? '';
+    this._selectionPinned = true;
+    this._discardModalOpen = true;
+    void this.updateComplete.then(() => {
+      if (!this._discardModalOpen) return;
+      const input = this.renderRoot?.querySelector<HTMLInputElement>('[data-role="selection-label-input"]');
+      input?.focus?.();
+      input?.select?.();
+    });
+    return true;
+  }
+
+  /** Closes the selection action modal while keeping the current selection active and highlighted. */
+  closeSelectionModal(): void {
+    if (this._discardModalOpen) {
+      void this._handleContinueSelection();
+    }
   }
 
   /**
@@ -1241,23 +1520,9 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   /** Selects canonical offsets `[start, end)` in the document (visible selection). */
   selectOffsets(start: number, end: number): boolean {
     const range = this.offsetsToRange(start, end);
-    const sel = document.getSelection();
-    if (!range || !sel) return false;
-    this._applyingSelection = true;
-    try {
-      sel.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
-      return true;
-    } catch {
-      try {
-        sel.removeAllRanges();
-        sel.addRange(range);
-        return true;
-      } catch {
-        return false;
-      }
-    } finally {
-      this._applyingSelection = false;
-    }
+    if (!range) return false;
+    this._applySelectionRange(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+    return true;
   }
 
   /** Like `rangeToSelection`, ignoring `snapToWords`. */
@@ -1357,9 +1622,18 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     return !!pop && event.composedPath().includes(pop);
   }
 
+  private _isInDiscardModal(event: Event): boolean {
+    const modal = this.renderRoot?.querySelector('.selection-modal-backdrop');
+    return !!modal && event.composedPath().includes(modal);
+  }
+
   private _onWindowPointerDown = (event: Event) => {
+    if (this._isInDiscardModal(event)) return;
     this._lastPointerInPopover = this._isInPopover(event);
     this._lastPointerUpAt = 0;
+    const scroller = this.renderRoot?.querySelector<HTMLElement>('.scroller');
+    this._pointerDownScrollTop = scroller?.scrollTop ?? 0;
+    this._pointerDownScrollLeft = scroller?.scrollLeft ?? 0;
     const isPrimary = event instanceof MouseEvent ? event.button === 0 || (event.buttons & 1) === 1 : true;
     if (isPrimary) {
       this._primaryPointerDown = true;
@@ -1431,6 +1705,12 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   };
 
   private _onPointerUp = (event: Event) => {
+    if (this._discardModalOpen || this._isInDiscardModal(event)) {
+      this._primaryPointerDown = false;
+      this._pointerSelecting = false;
+      this._pdfBlankDown = null;
+      return;
+    }
     const now = Date.now();
     const wasActive = this._pointerSelecting || this._primaryPointerDown;
     this._primaryPointerDown = false;
@@ -1456,6 +1736,13 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       return;
     }
     this._pointerSelecting = false;
+    const scroller = this.renderRoot?.querySelector<HTMLElement>('.scroller');
+    const scrolled =
+      Math.abs((scroller?.scrollTop ?? 0) - this._pointerDownScrollTop) > 2 ||
+      Math.abs((scroller?.scrollLeft ?? 0) - this._pointerDownScrollLeft) > 2;
+    if (scrolled && this._selection && !this.getSelectionRange()) {
+      return;
+    }
     this._scheduleSelectionRead(10);
   };
 
@@ -1467,7 +1754,9 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   };
 
   private _onSelectionChange = () => {
-    if (this._applyingSelection || this._syncingPdfTextLayer) return;
+    if (this._applyingSelection || this._syncingPdfTextLayer || this._discardModalOpen || this._restoringSelection) {
+      return;
+    }
     const justReleasedPointer =
       !this._pointerSelecting && !this._primaryPointerDown && Date.now() - this._lastPointerUpAt < 50;
     if (!justReleasedPointer && !this._pinch?.active && Date.now() >= this._pinchCooldownUntil) {
@@ -1934,6 +2223,8 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       this.noSelection ||
       !this.isConnected ||
       this._applyingSelection ||
+      this._restoringSelection ||
+      this._discardModalOpen ||
       this._pointerSelecting ||
       this._primaryPointerDown ||
       this._pinch?.active ||
@@ -1984,6 +2275,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
                 rects,
               };
 
+          this._lastValidPdfRange = range.cloneRange();
           this._setSelection(detail);
           return;
         }
@@ -2003,7 +2295,9 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     if (!this._selection) return;
     // Keep the selection while the user works in slotted UI (popover field, action buttons).
     const active = document.activeElement;
-    if (this._lastPointerInPopover || (active && active !== document.body && this.contains(active))) return;
+    if (this._lastPointerInPopover || (active && active !== this && active !== document.body && this.contains(active))) {
+      return;
+    }
     const pending = this.pendingRange;
     if (pending && pending.start < this._selection.end && pending.end > this._selection.start) return;
 
@@ -2022,16 +2316,17 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
           },
         );
         const allowDefault = this.dispatchEvent(discardEvent);
-        const shouldDiscard =
-          allowDefault &&
-          (typeof window === 'undefined' || typeof window.confirm !== 'function'
-            ? true
-            : window.confirm(this.discardConfirmMessage));
-
-        if (!shouldDiscard) {
-          this._restoreSelectionAfterCancel(current);
+        if (!allowDefault) {
+          this._selectionPinned = true;
+          void this.updateComplete.then(() => {
+            if (this._selection === current) {
+              this._restoreSelectionAfterCancel(current);
+            }
+          });
           return;
         }
+        this.openSelectionModal(this.pendingLabel);
+        return;
       } finally {
         this._confirmingDiscard = false;
       }
@@ -2042,8 +2337,13 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
 
   private _restoreSelectionAfterCancel(selection: FzlReaderSelectionDetail) {
     if (this.viewMode === 'pdf') {
-      const prevRange = this._prevPdfRange;
-      if (prevRange && !prevRange.collapsed) {
+      const prevRange = this._lastValidPdfRange ?? this._prevPdfRange;
+      if (
+        prevRange &&
+        !prevRange.collapsed &&
+        prevRange.startContainer.isConnected &&
+        prevRange.endContainer.isConnected
+      ) {
         try {
           this._applySelectionRange(
             prevRange.startContainer,
@@ -2070,6 +2370,89 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
       }
     }
   }
+
+  private _onModalLabelInput = (e: Event) => {
+    const value = (e.target as HTMLInputElement).value;
+    this._discardModalLabel = value;
+    this.dispatchEvent(
+      new CustomEvent<FzlReaderSelectionLabelInputDetail>('fzl-reader-selection-label-input', {
+        detail: { label: value },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  private _onModalSaveSubmit = (e: Event) => {
+    e.preventDefault();
+    const label = this._discardModalLabel.trim();
+    if (!label) {
+      this.renderRoot?.querySelector<HTMLInputElement>('[data-role="selection-label-input"]')?.focus?.();
+      return;
+    }
+    if (!this._selection) {
+      this._discardModalOpen = false;
+      return;
+    }
+    const saveEvent = new CustomEvent<FzlReaderSelectionSaveDetail>('fzl-reader-selection-save', {
+      detail: {
+        selection: this._selection,
+        label,
+        title: label,
+      },
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    const allowDefault = this.dispatchEvent(saveEvent);
+    if (allowDefault) {
+      this.clearSelection();
+    }
+  };
+
+  private async _handleContinueSelection(): Promise<void> {
+    if (this._selectionTimer) {
+      clearTimeout(this._selectionTimer);
+      this._selectionTimer = null;
+    }
+    this._restoringSelection = true;
+    const activeInShadow = this.renderRoot instanceof ShadowRoot ? this.renderRoot.activeElement : null;
+    if (activeInShadow instanceof HTMLElement && activeInShadow.closest('.selection-modal')) {
+      activeInShadow.blur();
+    }
+    this._discardModalOpen = false;
+    this._selectionPinned = true;
+    try {
+      await this.updateComplete;
+      const scroller = this.renderRoot?.querySelector<HTMLElement>('.scroller');
+      scroller?.focus?.({ preventScroll: true });
+      if (this._selection) {
+        this._restoreSelectionAfterCancel(this._selection);
+        this.dispatchEvent(
+          new CustomEvent<{ selection: FzlReaderSelectionDetail }>('fzl-reader-selection-continue', {
+            detail: { selection: this._selection },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }
+      await Promise.resolve();
+    } finally {
+      if (this._selectionTimer) {
+        clearTimeout(this._selectionTimer);
+        this._selectionTimer = null;
+      }
+      this._restoringSelection = false;
+    }
+  }
+
+  private _handleDiscardSelectionConfirm = () => {
+    this.clearSelection();
+  };
+
+  private _onModalBackdropClick = () => {
+    void this._handleContinueSelection();
+  };
 
   private _collectPdfSelectionRects(
     range: Range,
@@ -2318,12 +2701,21 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
 
   private _setSelection(detail: FzlReaderSelectionDetail | null) {
     const had = !!this._selection;
+    const wasPinned = this._selectionPinned;
+    this._selectionPinned = false;
+    if (!detail) {
+      this._discardModalOpen = false;
+      this._lastValidPdfRange = null;
+    }
     this._selection = detail;
     this._popoverPos = detail ? this._computePopoverPos(detail) : null;
     if (detail) {
       // Fired after the render that shows the popover, so listeners can focus its fields.
       void this.updateComplete.then(() => {
         if (this._selection !== detail) return;
+        if (wasPinned && this.viewMode !== 'pdf') {
+          this._restoreSelectionAfterCancel(detail);
+        }
         this.dispatchEvent(
           new CustomEvent<FzlReaderSelectionDetail>('fzl-reader-selection', { detail, bubbles: true, composed: true }),
         );
@@ -2760,9 +3152,25 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         pageAnns.push({ ann: a, rects: a.rects });
       }
     }
-    if (!pageAnns.length) return null;
 
-    return pageAnns.map(({ ann: a, rects }) => {
+    let pendingRects: FzlPdfRect[] = [];
+    if (
+      (this._discardModalOpen || this._selectionPinned) &&
+      this._selection &&
+      Array.isArray(this._selection.rects) &&
+      this._selection.rects.length > 0
+    ) {
+      const hasPerPage = this._selection.rects.some((r) => typeof r.page === 'number');
+      if (hasPerPage) {
+        pendingRects = this._selection.rects.filter((r) => r.page === pageNum);
+      } else if ((this._selection.page ?? 1) === pageNum) {
+        pendingRects = this._selection.rects;
+      }
+    }
+
+    if (!pageAnns.length && !pendingRects.length) return null;
+
+    const renderedAnns = pageAnns.map(({ ann: a, rects }) => {
       const active = this.activeAnnotation != null && String(this.activeAnnotation) === String(a.id);
       return html`
         <div
@@ -2789,6 +3197,28 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         </div>
       `;
     });
+
+    if (pendingRects.length) {
+      renderedAnns.push(html`
+        <div class="pdf-annotation pending" aria-hidden="true">
+          ${pendingRects.map(
+            (r) => html`
+              <div
+                class="pdf-highlight pending"
+                style=${styleMap({
+                  left: `${r.left * 100}%`,
+                  top: `${r.top * 100}%`,
+                  width: `${r.width * 100}%`,
+                  height: `${r.height * 100}%`,
+                })}
+              ></div>
+            `,
+          )}
+        </div>
+      `);
+    }
+
+    return renderedAnns;
   }
 
   private _onPdfAnnotationClick(e: Event, a: FzlReaderAnnotation) {
@@ -2912,6 +3342,96 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     `;
   }
 
+  private _renderSelectionModal() {
+    if (!this._discardModalOpen || !this._selection) return null;
+    const sel = this._selection;
+    const rawText = sel.text ?? '';
+    const preview = rawText.length > 280 ? `${rawText.slice(0, 280).trimEnd()}…` : rawText;
+    const pageInfo =
+      typeof sel.page === 'number'
+        ? sel.endPage && sel.endPage !== sel.page
+          ? `Páginas ${sel.page}–${sel.endPage}`
+          : `Página ${sel.page}`
+        : '';
+
+    return html`
+      <div
+        class="selection-modal-backdrop"
+        part="selection-modal-backdrop"
+        @pointerdown=${(e: Event) => e.stopPropagation()}
+        @mousedown=${(e: Event) => e.stopPropagation()}
+        @click=${this._onModalBackdropClick}
+      >
+        <div
+          class="selection-modal"
+          part="selection-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fzl-selection-modal-title"
+          @click=${(e: Event) => e.stopPropagation()}
+        >
+          <div class="selection-modal-header">
+            <h2 id="fzl-selection-modal-title" class="selection-modal-title">${this.discardModalTitle}</h2>
+            <button
+              type="button"
+              class="selection-modal-close"
+              aria-label="Continuar selecionando"
+              title="Continuar selecionando"
+              @click=${() => void this._handleContinueSelection()}
+            >×</button>
+          </div>
+          ${this.discardConfirmMessage
+            ? html`<p class="selection-modal-desc">${this.discardConfirmMessage}</p>`
+            : null}
+          <blockquote class="selection-modal-quote">
+            “${preview}”
+            ${pageInfo ? html`<span class="selection-modal-page">${pageInfo}</span>` : null}
+          </blockquote>
+          <form class="selection-modal-form" @submit=${this._onModalSaveSubmit}>
+            <label class="selection-modal-field">
+              <span class="selection-modal-field-label">Rótulo da seleção</span>
+              <input
+                type="text"
+                class="selection-modal-input"
+                data-role="selection-label-input"
+                placeholder=${this.selectionLabelPlaceholder}
+                .value=${this._discardModalLabel}
+                @input=${this._onModalLabelInput}
+              />
+            </label>
+            <slot name="selection-modal-extra"></slot>
+            <div class="selection-modal-actions">
+              <button
+                type="button"
+                class="selection-modal-btn danger"
+                data-action="discard"
+                @click=${this._handleDiscardSelectionConfirm}
+              >
+                Descartar seleção
+              </button>
+              <button
+                type="button"
+                class="selection-modal-btn secondary"
+                data-action="continue"
+                @click=${() => void this._handleContinueSelection()}
+              >
+                Continuar selecionando
+              </button>
+              <button
+                type="submit"
+                class="selection-modal-btn primary"
+                data-action="save"
+                ?disabled=${!this._discardModalLabel.trim()}
+              >
+                Salvar rótulo
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
   override render() {
     return html`
       ${this._renderToolbar()}
@@ -2978,6 +3498,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
         <slot name="aside" @slotchange=${this._onAsideSlotChange}></slot>
       </aside>
       </div>
+      ${this._renderSelectionModal()}
     `;
   }
 }

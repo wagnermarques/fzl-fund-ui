@@ -163,6 +163,7 @@ const ICON_FIT_WIDTH = icon(svg`<path fill="currentColor" d="M4 4h2v16H4zm14 0h2
  * @fires {CustomEvent<FzlReaderFullscreenChangeDetail>} fzl-reader-fullscreen-change
  * @fires {CustomEvent<FzlReaderPreferencesChangeDetail>} fzl-reader-preferences-change - A-/A+ or width changed by the user
  * @fires {CustomEvent<FzlReaderSelectionDetail>} fzl-reader-selection - Text selected inside the reader (after the pointer is released)
+ * @fires {CustomEvent<{ selection: FzlReaderSelectionDetail }>} fzl-reader-selection-discard-request - Cancelable event fired before clearing selection on outside click when `confirm-discard-selection` is set
  * @fires {CustomEvent<void>} fzl-reader-selection-clear - The selection was removed
  * @fires {CustomEvent<FzlReaderAnnotationClickDetail>} fzl-reader-annotation-click - A highlight was clicked
  * @fires {CustomEvent<{ open: boolean }>} fzl-reader-aside-toggle - The side panel was opened/closed by the user
@@ -708,6 +709,17 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   /** Disables `fzl-reader-selection` events. */
   @property({ type: Boolean, attribute: 'no-selection' }) noSelection = false;
 
+  /**
+   * When enabled, clicking outside the selection/popover asks the user to confirm
+   * before discarding the current selection (allowing them to cancel and continue).
+   */
+  @property({ type: Boolean, attribute: 'confirm-discard-selection' }) confirmDiscardSelection = false;
+
+  /** Confirmation prompt shown when `confirm-discard-selection` is enabled. */
+  @property({ type: String, attribute: 'discard-confirm-message' })
+  discardConfirmMessage =
+    'Deseja descartar a seleção atual ou continuar?\n\nOK = Descartar seleção\nCancelar = Continuar com a seleção';
+
   /** Expands selections to whole words (and updates the visible selection). */
   @property({ type: Boolean, attribute: 'snap-to-words' }) snapToWords = false;
 
@@ -782,6 +794,7 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
   private _pdfTextLayers = new Map<HTMLElement, HTMLElement>();
   private _prevPdfRange: Range | null = null;
   private _isFirefox: boolean | null = null;
+  private _confirmingDiscard = false;
 
   /** Normalized blocks being rendered. */
   get resolvedBlocks(): readonly FzlReaderBlock[] {
@@ -1993,7 +2006,69 @@ export class FzlDocumentReader extends FzlWidgetMixin(LitElement) {
     if (this._lastPointerInPopover || (active && active !== document.body && this.contains(active))) return;
     const pending = this.pendingRange;
     if (pending && pending.start < this._selection.end && pending.end > this._selection.start) return;
+
+    if (this.confirmDiscardSelection) {
+      if (this._confirmingDiscard) return;
+      this._confirmingDiscard = true;
+      try {
+        const current = this._selection;
+        const discardEvent = new CustomEvent<{ selection: FzlReaderSelectionDetail }>(
+          'fzl-reader-selection-discard-request',
+          {
+            detail: { selection: current },
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          },
+        );
+        const allowDefault = this.dispatchEvent(discardEvent);
+        const shouldDiscard =
+          allowDefault &&
+          (typeof window === 'undefined' || typeof window.confirm !== 'function'
+            ? true
+            : window.confirm(this.discardConfirmMessage));
+
+        if (!shouldDiscard) {
+          this._restoreSelectionAfterCancel(current);
+          return;
+        }
+      } finally {
+        this._confirmingDiscard = false;
+      }
+    }
+
     this._setSelection(null);
+  }
+
+  private _restoreSelectionAfterCancel(selection: FzlReaderSelectionDetail) {
+    if (this.viewMode === 'pdf') {
+      const prevRange = this._prevPdfRange;
+      if (prevRange && !prevRange.collapsed) {
+        try {
+          this._applySelectionRange(
+            prevRange.startContainer,
+            prevRange.startOffset,
+            prevRange.endContainer,
+            prevRange.endOffset,
+          );
+        } catch {
+          // Keep `_selection` state even if the browser range cannot be re-applied
+        }
+      }
+      return;
+    }
+
+    if (Number.isFinite(selection.start) && Number.isFinite(selection.end) && selection.end > selection.start) {
+      this._suppressSnap = true;
+      try {
+        const range = this.offsetsToRange(selection.start, selection.end);
+        if (range) {
+          this._applySelectionRange(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+        }
+      } finally {
+        this._suppressSnap = false;
+      }
+    }
   }
 
   private _collectPdfSelectionRects(

@@ -1385,6 +1385,91 @@ describe('big selections in text (legislacao) and PDF modes', () => {
   });
 });
 
+describe('<fzl-document-reader> confirm-discard-selection', () => {
+  it('asks user before discarding selection on outside click and keeps selection when user cancels', async () => {
+    const el = await mount({ text: 'Primeiro parágrafo selecionado para análise qualitativa.' });
+    el.confirmDiscardSelection = true;
+    await el.updateComplete;
+
+    const startNode = textNodeOf(el.shadowRoot.querySelector('.blk'));
+    const range = document.createRange();
+    range.setStart(startNode, 0);
+    range.setEnd(startNode, 18);
+    const rangeSpy = vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.waitFor(() => {
+      expect(el.selection).not.toBeNull();
+    });
+
+    let cleared = 0;
+    el.addEventListener('fzl-reader-selection-clear', () => {
+      cleared += 1;
+    });
+
+    const prevConfirm = window.confirm;
+    const confirmMock = vi.fn().mockReturnValue(false);
+    window.confirm = confirmMock;
+    try {
+      rangeSpy.mockReturnValue(null);
+
+      document.dispatchEvent(new Event('selectionchange'));
+      await new Promise((r) => setTimeout(r, 180));
+
+      expect(confirmMock).toHaveBeenCalledTimes(1);
+      expect(el.selection).not.toBeNull();
+      expect(el.selection.start).toBe(0);
+      expect(el.selection.end).toBe(18);
+      expect(cleared).toBe(0);
+
+      confirmMock.mockReturnValue(true);
+      document.dispatchEvent(new Event('selectionchange'));
+      await new Promise((r) => setTimeout(r, 180));
+
+      expect(confirmMock).toHaveBeenCalledTimes(2);
+      expect(el.selection).toBeNull();
+      expect(cleared).toBe(1);
+    } finally {
+      window.confirm = prevConfirm;
+    }
+  });
+
+  it('allows host to prevent discard prompt via cancelable fzl-reader-selection-discard-request', async () => {
+    const el = await mount({ text: 'Trecho protegido por barra de seleção externa.' });
+    el.confirmDiscardSelection = true;
+    await el.updateComplete;
+
+    const startNode = textNodeOf(el.shadowRoot.querySelector('.blk'));
+    const range = document.createRange();
+    range.setStart(startNode, 0);
+    range.setEnd(startNode, 15);
+    const rangeSpy = vi.spyOn(el, 'getSelectionRange').mockReturnValue(range);
+
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.waitFor(() => {
+      expect(el.selection).not.toBeNull();
+    });
+
+    const prevConfirm = window.confirm;
+    const confirmMock = vi.fn();
+    window.confirm = confirmMock;
+    try {
+      el.addEventListener('fzl-reader-selection-discard-request', (e) => {
+        e.preventDefault();
+      });
+      rangeSpy.mockReturnValue(null);
+
+      document.dispatchEvent(new Event('selectionchange'));
+      await new Promise((r) => setTimeout(r, 180));
+
+      expect(confirmMock).not.toHaveBeenCalled();
+      expect(el.selection).not.toBeNull();
+    } finally {
+      window.confirm = prevConfirm;
+    }
+  });
+});
+
 
 
 
